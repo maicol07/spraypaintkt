@@ -15,6 +15,7 @@ import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.validate
+import com.squareup.kotlinpoet.ANY
 import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
@@ -331,11 +332,23 @@ class ResourceSchemaProcessor(
                 val classDeclaration = resolver.getClassDeclarationByName(propertyType.declaration.qualifiedName!!)
                 val isEnum = classDeclaration?.classKind == ClassKind.ENUM_CLASS
 
-                val spec = PropertySpec.builder(propertyName, property.type.toTypeName())
+                val typeName = property.type.toTypeName()
+                // Casts to a parameterized type are unchecked because of type erasure: suppress only those.
+                val isUncheckedCast = typeName is ParameterizedTypeName && typeName.typeArguments.any { it != STAR }
+
+                val spec = PropertySpec.builder(propertyName, typeName)
                     .addModifiers(KModifier.OVERRIDE)
                     .mutable(property.isMutable || annotation.mutable)
                     .getter(
                         FunSpec.getterBuilder()
+                            .apply {
+                                if (isUncheckedCast) {
+                                    addAnnotation(
+                                        AnnotationSpec.builder(Suppress::class)
+                                            .addMember("%S", "UNCHECKED_CAST").build()
+                                    )
+                                }
+                            }
                             .addCode("return ")
                             .beginControlFlow("if (attributes.containsKey(%S))", attributeName)
                             .addStatement(
@@ -353,7 +366,8 @@ class ResourceSchemaProcessor(
                                         attributeName,
                                     )
 
-                                    else -> CodeBlock.of("attributes[%S] as %T", attributeName, property.type.toTypeName())
+                                    typeName == ANY.copy(nullable = true) -> CodeBlock.of("attributes[%S]", attributeName)
+                                    else -> CodeBlock.of("attributes[%S] as %T", attributeName, typeName)
                                 },
                             )
                             .nextControlFlow("else")

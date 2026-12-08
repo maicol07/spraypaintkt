@@ -26,6 +26,11 @@ java {
     targetCompatibility = JavaVersion.VERSION_21
 }
 
+kotlin {
+    // Generated code must not emit warnings in consumer projects.
+    compilerOptions.allWarningsAsErrors = true
+}
+
 kotest {
     customGradleTask = true
 }
