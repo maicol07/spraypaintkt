@@ -6,8 +6,8 @@ Spraypaint.kt is a Kotlin Multiplatform JSON:API client. KSP generates concrete 
 
 ## Stack
 
-- Kotlin 2.4, KSP 2.3.11, kotlinx.serialization.
-- Gradle 9.7 with Java 21 toolchains. AGP 9.3.
+- Kotlin 2.5, KSP 2.3.15, kotlinx.serialization.
+- Gradle 9.9 with Java 21 toolchains. AGP 9.5.
 - Ktor 3 for the optional HTTP adapter.
 - swagger-parser 2.1 + KotlinPoet for the JVM-only OpenAPI schema generator.
 - Compose Multiplatform / Material 3 for the sample.
@@ -43,8 +43,9 @@ Inspect `ktor-integration/build/outputs/aar/ktor-integration.aar!/AndroidManifes
 - The AGP 9 migration is done. Libraries use `com.android.kotlin.multiplatform.library` and configure Android inside `kotlin { android { } }`; no AGP 8 compatibility opt-out remains in `gradle.properties`.
 - The Android artifact is now single-variant. `publishLibraryVariants("release", "debug")` is gone and the two `androidDebug`/`androidRelease` publications collapse into one `android` publication. This changes the published coordinates for Android consumers and needs a release note.
 - `sample/composeApp` is a KMP library; `sample/androidApp` is the Android application that owns the manifest, the launcher resources and `AppActivity`. `App()` in `commonMain` is public because the app module consumes it across a project boundary.
-- Compose Multiplatform 1.11 dropped the `iosX64` and `macosX64` targets, so `sample/composeApp` no longer declares `iosX64()`. The libraries still publish those targets.
-- `macosX64` is deprecated in Kotlin 2.4 and warns at configuration time in `core`, `annotation` and `ktor-integration`.
+- Compose Multiplatform 1.11 dropped the `iosX64` and `macosX64` targets, so `sample/composeApp` no longer declares `iosX64()`. The libraries still publish `iosX64`.
+- Kotlin 2.5 makes `macosX64()` a compile error, so the libraries no longer publish `macosX64`. This is a breaking change for Intel Mac consumers and needs a release note. `wasmWasi` runs on `wasmtime()` instead of the deprecated `nodejs()`.
+- Compose 1.13 requires compileSdk 37.1, so `sample/androidApp` sets `minorApiLevel = 1`.
 - The `compose.runtime` / `compose.material3` / `compose.html` Gradle DSL accessors are deprecated in Compose 1.11; declare the dependencies through the version catalog instead.
 - JSON:API response wrappers use serializable wire DTOs in 3.0.0-rc1. Dynamic attributes and metadata use `Map<String, JsonElement>` and map to Kotlin values at the resource boundary.
 - Duplicate `resourceType` registrations intentionally resolve to the first registered schema for compatibility. A future major version should reject ambiguity or require an explicit discriminator.

@@ -31,7 +31,7 @@ kotlin {
     }
     @OptIn(ExperimentalWasmDsl::class)
     wasmWasi {
-        nodejs()
+        wasmtime()
     }
     linuxX64()
     mingwX64()
@@ -40,8 +40,7 @@ kotlin {
         iosX64(),
         iosArm64(),
         iosSimulatorArm64(),
-        macosArm64(),
-        macosX64()
+        macosArm64()
     ).forEach {
         it.binaries.framework {
             baseName = "annotation"

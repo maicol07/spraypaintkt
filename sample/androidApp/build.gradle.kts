@@ -6,7 +6,10 @@ plugins {
 
 android {
     namespace = "it.maicol07.spraypaintkt.sample.androidApp"
-    compileSdk = 37
+    // Compose 1.13 requires compileSdk 37.1 or later.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "it.maicol07.spraypaintkt.sample.androidApp"
