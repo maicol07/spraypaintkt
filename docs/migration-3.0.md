@@ -65,6 +65,14 @@ implementation("it.maicol07.spraypaintkt:core-android:$version")
 
 The published AAR still declares `minSdkVersion 26` and no `targetSdkVersion`.
 
+## Kotlin and Apple targets
+
+The libraries are built with Kotlin 2.5. Consumers need Kotlin 2.4 or later to
+read their metadata.
+
+Kotlin 2.5 no longer compiles for `macosX64`, so the libraries are not published
+for Intel Macs anymore. Use `macosArm64`; `iosX64` is still published.
+
 ## Ktor integration
 
 Pass an existing Ktor client with the `httpClient` parameter. The wrapper does
