@@ -8,6 +8,9 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # A hand-made x.y.z-rcN prerelease: tested and published, outside the release PR.
+  release:
+    types: [published]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -67,22 +70,26 @@ jobs:
     secrets: inherit
 
   publish:
-    needs: release
+    needs: [test, release]
     # !cancelled(): otherwise the checks skipped on the release merge skip this job too.
-    if: ${{ !cancelled() && needs.release.result == 'success' && needs.release.outputs.tag }}
+    # Either the release PR merge, or a hand-made prerelease whose tests passed.
+    if: >-
+      ${{ !cancelled() && (
+        (needs.release.result == 'success' && needs.release.outputs.tag) ||
+        (github.event_name == 'release' && github.event.release.prerelease && needs.test.result == 'success')) }}
     runs-on: macos-14
     permissions:
       contents: read
       packages: write
     env:
-      LIB_VERSION: ${{ needs.release.outputs.tag }}
+      LIB_VERSION: ${{ needs.release.outputs.tag || github.event.release.tag_name }}
       ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_ARMORED_PRIVATE_KEY }}
       ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.GPG_KEY_ID }}
       ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.GPG_KEY_PASSPHRASE }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.release.outputs.tag }}
+          ref: ${{ env.LIB_VERSION }}
       - uses: actions/setup-java@v6
         with:
           java-version: 21
