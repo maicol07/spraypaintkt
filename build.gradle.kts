@@ -1,3 +1,5 @@
+import com.vanniktech.maven.publish.DeploymentValidation
+import com.vanniktech.maven.publish.MavenPublishBaseExtension
 import java.net.URI
 
 plugins {
@@ -16,9 +18,59 @@ plugins {
     alias(libs.plugins.android.application).apply(false)
 }
 
-rootProject.extra.set("libVersion", System.getenv("LIB_VERSION") ?: "3.0.0-rc5")
+version = System.getenv("LIB_VERSION") ?: "3.0.0-rc5"
 
-version = rootProject.extra.get("libVersion")!!
+// Shared publishing setup: published modules only declare their own POM name, description and inception year.
+subprojects {
+    plugins.withId("com.vanniktech.maven.publish") {
+        group = "it.maicol07.spraypaintkt"
+        version = rootProject.version
+
+        extensions.configure<MavenPublishBaseExtension> {
+            publishToMavenCentral(validateDeployment = DeploymentValidation.NONE)
+
+            signAllPublications()
+            coordinates(group.toString(), name, version.toString())
+
+            pom {
+                url = "https://github.com/maicol07/spraypaintkt"
+                licenses {
+                    license {
+                        name = "The Apache License, Version 2.0"
+                        url = "https://www.apache.org/licenses/LICENSE-2.0.txt"
+                        distribution = "https://www.apache.org/licenses/LICENSE-2.0.txt"
+                    }
+                }
+                developers {
+                    developer {
+                        id = "maicol07"
+                        name = "Maicol Battistini"
+                        url = "https://maicol07.it"
+                    }
+                }
+                scm {
+                    url = "https://github.com/maicol07/spraypaintkt"
+                    connection = "scm:git:git://github.com/maicol07/spraypaintkt.git"
+                    developerConnection = "scm:git:ssh://git@github.com/maicol07/spraypaintkt.git"
+                }
+            }
+        }
+
+        extensions.configure<PublishingExtension> {
+            repositories {
+                maven {
+                    name = "githubPackages"
+                    url = uri("https://maven.pkg.github.com/maicol07/spraypaintkt")
+                    // username and password (a personal Github access token) should be specified as
+                    // `githubPackagesUsername` and `githubPackagesPassword` Gradle properties or alternatively
+                    // as `ORG_GRADLE_PROJECT_githubPackagesUsername` and `ORG_GRADLE_PROJECT_githubPackagesPassword`
+                    // environment variables
+                    credentials(PasswordCredentials::class)
+                }
+            }
+        }
+    }
+}
 
 dependencies {
     dokkatoo(project(":annotation"))

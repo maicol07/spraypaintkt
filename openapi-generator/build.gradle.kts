@@ -1,6 +1,3 @@
-group = "it.maicol07.spraypaintkt"
-version = rootProject.extra.get("libVersion")!!
-
 plugins {
     kotlin("jvm")
     alias(libs.plugins.mavenPublish)
@@ -54,45 +51,10 @@ tasks.register<JavaExec>("generateSchemas") {
 }
 
 mavenPublishing {
-    publishToMavenCentral(validateDeployment = com.vanniktech.maven.publish.DeploymentValidation.NONE)
-
-    signAllPublications()
-    coordinates(group.toString(), name, version.toString())
-
     pom {
         name = "Spraypaint.Kt - OpenAPI schema generator"
         description = "Generates Spraypaint.Kt resource schemas from a JSON:API OpenAPI document"
         inceptionYear = "2026"
-        url = "https://github.com/maicol07/spraypaintkt"
-        licenses {
-            license {
-                name = "The Apache License, Version 2.0"
-                url = "https://www.apache.org/licenses/LICENSE-2.0.txt"
-                distribution = "https://www.apache.org/licenses/LICENSE-2.0.txt"
-            }
-        }
-        developers {
-            developer {
-                id = "maicol07"
-                name = "Maicol Battistini"
-                url = "https://maicol07.it"
-            }
-        }
-        scm {
-            url = "https://github.com/maicol07/spraypaintkt"
-            connection = "scm:git:git://github.com/maicol07/spraypaintkt.git"
-            developerConnection = "scm:git:ssh://git@github.com/maicol07/spraypaintkt.git"
-        }
-    }
-}
-
-publishing {
-    repositories {
-        maven {
-            name = "githubPackages"
-            url = uri("https://maven.pkg.github.com/maicol07/spraypaintkt")
-            credentials(PasswordCredentials::class)
-        }
     }
 }
 
