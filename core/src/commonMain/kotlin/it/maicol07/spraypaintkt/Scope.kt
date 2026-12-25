@@ -49,12 +49,7 @@ class Scope<R: Resource>(private val resourceClass: KClass<R>, options: Scope<R>
     @Throws(JsonApiException::class, NoSuchElementException::class, Throwable::class, CancellationException::class)
     @ScopeMethod
     suspend fun find(id: String): RecordProxy<R> {
-        val result = findOrNull(id)
-        if (result.error != null) {
-            throw result.error
-        }
-        val data = result.data ?: throw NoSuchElementException()
-        return RecordProxy(data, result.meta, result.raw)
+        return findOrNull(id).orThrow()
     }
 
     /**
@@ -87,12 +82,7 @@ class Scope<R: Resource>(private val resourceClass: KClass<R>, options: Scope<R>
     @Throws(JsonApiException::class, NoSuchElementException::class, Throwable::class, CancellationException::class)
     @ScopeMethod
     suspend fun first(): RecordProxy<R> {
-        val result = firstOrNull()
-        if (result.error != null) {
-            throw result.error
-        }
-        val data = result.data ?: throw NoSuchElementException()
-        return RecordProxy(data, result.meta, result.raw)
+        return firstOrNull().orThrow()
     }
 
     /**
@@ -138,12 +128,7 @@ class Scope<R: Resource>(private val resourceClass: KClass<R>, options: Scope<R>
     @ScopeMethod
     @Throws(JsonApiException::class, NoSuchElementException::class, Throwable::class, CancellationException::class)
     suspend fun last(): RecordProxy<R> {
-        val result = lastOrNull()
-        if (result.error != null) {
-            throw result.error
-        }
-        val data = result.data ?: throw NoSuchElementException()
-        return RecordProxy(data, result.meta, result.raw)
+        return lastOrNull().orThrow()
     }
 
     /**
@@ -174,9 +159,7 @@ class Scope<R: Resource>(private val resourceClass: KClass<R>, options: Scope<R>
      */
     @ScopeMethod
     fun page(pageNumber: Number): Scope<R> {
-        if (resourceCompanion.config.paginationStrategy == PaginationStrategy.OFFSET_BASED) {
-            throw RuntimeException("Page-based pagination is not supported with the current pagination strategy")
-        }
+        requirePagination(PaginationStrategy.PAGE_BASED, "Page-based")
         pagination.number = pageNumber
         return this
     }
@@ -188,9 +171,7 @@ class Scope<R: Resource>(private val resourceClass: KClass<R>, options: Scope<R>
      */
     @ScopeMethod
     fun per(pageSize: Number): Scope<R> {
-        if (resourceCompanion.config.paginationStrategy == PaginationStrategy.OFFSET_BASED) {
-            throw RuntimeException("Page-based pagination is not supported with the current pagination strategy")
-        }
+        requirePagination(PaginationStrategy.PAGE_BASED, "Page-based")
         pagination.size = pageSize
         return this
     }
@@ -202,9 +183,7 @@ class Scope<R: Resource>(private val resourceClass: KClass<R>, options: Scope<R>
      */
     @ScopeMethod
     fun limit(limit: Number): Scope<R> {
-        if (resourceCompanion.config.paginationStrategy == PaginationStrategy.PAGE_BASED) {
-            throw RuntimeException("Offset-based pagination is not supported with the current pagination strategy")
-        }
+        requirePagination(PaginationStrategy.OFFSET_BASED, "Offset-based")
         pagination.limit = limit
         return this
     }
@@ -216,9 +195,7 @@ class Scope<R: Resource>(private val resourceClass: KClass<R>, options: Scope<R>
      */
     @ScopeMethod
     fun offset(offset: Number): Scope<R> {
-        if (resourceCompanion.config.paginationStrategy == PaginationStrategy.PAGE_BASED) {
-            throw RuntimeException("Offset-based pagination is not supported with the current pagination strategy")
-        }
+        requirePagination(PaginationStrategy.OFFSET_BASED, "Offset-based")
         pagination.offset = offset
         return this
     }
@@ -288,6 +265,17 @@ class Scope<R: Resource>(private val resourceClass: KClass<R>, options: Scope<R>
     fun select(type: String, vararg fields: String): Scope<R> {
         this.fields[type] = fields.toList()
         return this
+    }
+
+    private fun requirePagination(strategy: PaginationStrategy, name: String) {
+        if (resourceCompanion.config.paginationStrategy != strategy) {
+            throw RuntimeException("$name pagination is not supported with the current pagination strategy")
+        }
+    }
+
+    private fun RecordProxy<R?>.orThrow(): RecordProxy<R> {
+        if (error != null) throw error
+        return RecordProxy(data ?: throw NoSuchElementException(), meta, raw)
     }
 
     /**

@@ -74,9 +74,7 @@ object ResourceRegistry {
      *
      * @return The new instance.
      */
-    fun createInstance(type: String): Resource =
-        resourcesByType[type]?.factory?.invoke()
-            ?: throw IllegalArgumentException("No registered resource found for type $type")
+    fun createInstance(type: String): Resource = get(type).factory()
 
     /**
      * Gets a resource companion.
@@ -126,6 +124,5 @@ object ResourceRegistry {
      * @return The class of the resource.
      */
     fun getEntry(type: String): Pair<KClass<out Resource>, Resource.CompanionObj<out Resource>> =
-        resourcesByType[type]?.let { get(it) to it }
-            ?: throw IllegalArgumentException("No registered resource found for type $type")
+        get(type).let { get(it) to it }
 }

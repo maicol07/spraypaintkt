@@ -99,7 +99,6 @@ class Deserializer {
         datum: JsonApiResource,
         included: Map<Pair<String, String>, JsonApiResource>,
     ): R {
-//        Logger.d("Deserializer") { "Deserializing ${model.type} with id ${datum.id}" }
         if (datum.type != resource.type) {
             throw SerializationException("Expected resource type ${resource.type}, received ${datum.type}")
         }
@@ -135,16 +134,9 @@ class Deserializer {
             val relatedResources = mutableListOf<Resource>()
 
             for (relationshipData in relationData) {
-                val type = relationshipData.type
-                val id = relationshipData.id
-                val related = included[type to id]
+                val related = included[relationshipData.type to relationshipData.id]
                 if (related != null) {
-                    val cached = cache.getOrElse(Pair(type, id)) {
-                        val resource = ResourceRegistry.createInstance(type)
-                        deserializeToResource(resource, related, included)
-                        resource
-                    }
-                    relatedResources.add(cached)
+                    relatedResources.add(deserialize(related, included))
                 }
             }
 
