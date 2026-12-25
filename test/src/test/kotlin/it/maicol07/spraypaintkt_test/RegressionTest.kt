@@ -173,6 +173,10 @@ class RegressionTest : FunSpec({
     test("pluralization preserves irregular and suffix rules") {
         "person".pluralize() shouldBe "people"
         "status".pluralize() shouldBe "statuses"
+        "criterion".pluralize() shouldBe "criteria"
+        "button".pluralize() shouldBe "buttons"
+        "station".pluralize() shouldBe "stations"
+        "stationery".pluralize() shouldBe "stationeries"
     }
 
     test("to-many relationship remains an array with one item") {

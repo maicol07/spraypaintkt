@@ -164,10 +164,7 @@ fun pluralizeRules(): List<Pair<String, String>> {
         "(quiz)$" to "$1zes",
         "f$" to "ves",
         "fe$" to "ves",
-        "um$" to "a",
-        "on$" to "a",
-        "tion" to "tions",
-        "sion" to "sions")
+        "um$" to "a")
 }
 
 /**
