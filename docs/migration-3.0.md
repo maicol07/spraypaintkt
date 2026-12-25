@@ -27,6 +27,19 @@ val count = response.meta["count"]?.jsonPrimitive?.int
 Resource attributes and model metadata remain Kotlin values; the deserializer
 performs that conversion at the resource boundary.
 
+## Resource behavior
+
+- Linkage of related resources that are not in `included` is kept and serialized. In `relationships`, a to-one
+  relationship without its included resource holds a `JsonApiRelationshipData`; generated properties still behave as
+  if it was not loaded. Editing a partially loaded to-many list no longer drops the other linkage: assign a new list
+  to replace the whole relationship.
+- `save()` posts new resources to the collection endpoint even when they have a client-generated ID, and marks them
+  as persisted when the server answers without a body (except for `202 Accepted`).
+- Decimals that do not fit a `Float` are extracted as `Double` instead of being rounded. Generated `Float` and
+  `Double` attributes convert whichever number the payload contains.
+- Endpoints derived from names ending in `on` are pluralized with an `s` (`button` becomes `buttons`, not `butta`).
+  Schemas with an explicit `endpoint` are not affected.
+
 ## Android artifacts
 
 The Android targets moved to `com.android.kotlin.multiplatform.library` (AGP 9).

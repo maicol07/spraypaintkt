@@ -25,6 +25,7 @@ Spraypaint.kt is a Kotlin Multiplatform JSON:API client. KSP generates concrete 
 - Java/Kotlin bytecode targets are 21. Android min SDK is 26 and compile SDK is 37. Only `sample/composeApp` sets `targetSdk`, at 36; libraries deliberately leave it unset (`android.sdk.defaultTargetSdkToCompileSdkIfUnset=false`).
 - KSP only applies to the source set it is declared for. A test source set needs an explicit `kspTest(...)`.
 - Kotest 6 skips `jvmKotest` unless the module declares `kotest { customGradleTask = true }`. Without it the task is silently skipped and no test runs.
+- `registerResources()` is generated in the package set by the KSP option `spraypaintkt.registryPackage`; `test` overrides it, `sample` covers the default.
 - Do not log request/response bodies by default.
 - Do not commit generated `build` output, credentials or local SDK configuration.
 
@@ -49,7 +50,7 @@ Inspect `ktor-integration/build/outputs/aar/ktor-integration.aar!/AndroidManifes
 - The `compose.runtime` / `compose.material3` / `compose.html` Gradle DSL accessors are deprecated in Compose 1.11; declare the dependencies through the version catalog instead.
 - JSON:API response wrappers use serializable wire DTOs in 3.0.0-rc1. Dynamic attributes and metadata use `Map<String, JsonElement>` and map to Kotlin values at the resource boundary.
 - Duplicate `resourceType` registrations intentionally resolve to the first registered schema for compatibility. A future major version should reject ambiguity or require an explicit discriminator.
-- `JsonElement.extractedContent` narrows numbers by value, not by declared format, so an attribute is `Int` or `Long` depending on the payload. `openapi-generator` therefore ignores `format` and emits `Int`/`Float`; a typed numeric contract needs a core fix first.
+- `JsonElement.extractedContent` narrows numbers by value, not by declared format, so an attribute is `Int` or `Long` depending on the payload. Generated getters convert only `Float` and `Double`. `openapi-generator` therefore ignores `format` and emits `Int`/`Float`; a typed numeric contract needs a core fix first.
 - There is no standard OpenAPI description of JSON:API, so `openapi-generator` detects one of two dialects: `type` pinned via `enum`/`const` (jsonapi.rb, Elide, Drupal), or `type` free-form with the resource type in the component name (API Platform). Flat REST documents carry no relationship information and are rejected rather than half-generated.
 - Under the API Platform dialect, relationship targets fall back to the envelope's `included` list and then to a name match. Both are heuristics; a resource with several relationships needs a manual check.
 - Live tests mutate a third-party demo service and are not CI-safe. Replace them with a repository-owned local JSON:API test server before enabling them in CI.

@@ -244,9 +244,17 @@ abstract class BookSchema {
 
 #### Registering resources
 To be able to resolve the relationships, you need to register the resources. When you use the generated resources class, these are automatically registered.
-But when you aren't using them directly, such as when deserializing instances, you need to register them manually by calling the `registerResources` method on the `ResourcesRegistry` object.
+But when you aren't using them directly, such as when deserializing instances, you need to register them manually by calling the `registerResources` method on the `ResourceRegistry` object.
 ```kotlin
-ResourcesRegistry.registerResources()
+ResourceRegistry.registerResources()
+```
+
+`registerResources` is generated in the `it.maicol07.spraypaintkt` package. If more than one of your modules contains
+schemas, give each of them its own package, otherwise the generated functions clash:
+```kotlin
+ksp {
+    arg("spraypaintkt.registryPackage", "com.example.books")
+}
 ```
 
 ### Generating resources
