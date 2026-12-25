@@ -581,7 +581,6 @@ class ResourceSchemaProcessor(
                 .build()
         ) + methods
             .filter { it.isAnnotationPresent(Scope.ScopeMethod::class) }
-            .onEach { logger.info("Generating method ${it.simpleName.asString()}") }
             .map { method ->
                 logger.info("Generating method ${method.simpleName.asString()}")
                 val params = method.parameters.filter { it.name != null }

@@ -9,7 +9,6 @@ plugins {
     alias(libs.plugins.dokkatoo.html)
     alias(libs.plugins.dokkatoo.javadoc)
     alias(libs.plugins.ksp) apply false
-//    `dokkatoo-convention`
 
     // Sample
     alias(libs.plugins.compose.compiler).apply(false)

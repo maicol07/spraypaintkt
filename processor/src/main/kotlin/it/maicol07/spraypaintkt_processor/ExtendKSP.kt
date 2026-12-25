@@ -21,12 +21,8 @@ inline fun <reified T> KSAnnotation.getArgumentValueByName(name: String) = this.
 
 inline fun <reified A : Annotation, reified T> KSAnnotated.getAnnotationValue(
     name: String,
-    useAnnotationDefaultValue: Boolean = true
 ): T? =
-    findAnnotation<A>()?.getArgumentValueByName<T>(name) ?: if (useAnnotationDefaultValue) {
-        A::class.java.methods.firstOrNull { it.name == name }?.defaultValue?.let {
+    findAnnotation<A>()?.getArgumentValueByName<T>(name)
+        ?: A::class.java.methods.firstOrNull { it.name == name }?.defaultValue?.let {
             if (it is Class<*>) it.kotlin else it
         } as? T
-    } else {
-        null
-    }
