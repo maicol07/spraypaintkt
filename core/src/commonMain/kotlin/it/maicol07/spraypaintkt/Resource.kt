@@ -1,5 +1,6 @@
 package it.maicol07.spraypaintkt
 
+import it.maicol07.spraypaintkt.extensions.DirtyList
 import it.maicol07.spraypaintkt.extensions.DirtyMap
 import it.maicol07.spraypaintkt.extensions.encodePathSegment
 import it.maicol07.spraypaintkt.extensions.toJsonElement
@@ -26,10 +27,16 @@ interface Resource {
 
     private fun identifier(): Map<String, Any?> = mapOf("type" to type, "id" to id)
 
+    private fun JsonApiRelationshipData.identifier(): Map<String, Any?> = mapOf("type" to type, "id" to id)
+
     private fun relationshipData(value: Any?): Any? = when (value) {
         null -> null
-        is List<*> -> value.mapNotNull { (it as? Resource)?.identifier() }
+        is List<*> -> {
+            val notIncluded = (value as? DirtyList<*>)?.notIncluded.orEmpty().map { it.identifier() }
+            (value.mapNotNull { (it as? Resource)?.identifier() } + notIncluded).distinct()
+        }
         is Resource -> value.identifier()
+        is JsonApiRelationshipData -> value.identifier()
         else -> null
     }
 

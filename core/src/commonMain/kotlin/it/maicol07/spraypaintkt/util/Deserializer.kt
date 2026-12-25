@@ -121,30 +121,19 @@ class Deserializer {
         cache[Pair(datum.type, datum.id)] = resource
 
         for ((key, relationship) in datum.relationships) {
-            val (relationData, isSingle) = when (val linkage = relationship.data) {
+            when (val linkage = relationship.data) {
                 JsonApiLinkage.Missing -> continue
-                JsonApiLinkage.EmptyToOne -> {
-                    resource.relationships[key] = null
-                    continue
-                }
-
-                is JsonApiLinkage.ToOne -> listOf(linkage.resource) to true
-                is JsonApiLinkage.ToMany -> linkage.resources to false
-            }
-            val relatedResources = mutableListOf<Resource>()
-
-            for (relationshipData in relationData) {
-                val related = included[relationshipData.type to relationshipData.id]
-                if (related != null) {
-                    relatedResources.add(deserialize(related, included))
-                }
-            }
-
-            if (relatedResources.size == 1 && isSingle) {
-                resource.relationships[key] = relatedResources.first()
-            } else {
-                resource.relationships[key] = relatedResources.trackChanges { _, list ->
-                    resource.relationships.trackChange(key, null, list)
+                JsonApiLinkage.EmptyToOne -> resource.relationships[key] = null
+                // Without the included resource, the bare identifier is stored so that the linkage is not lost.
+                is JsonApiLinkage.ToOne -> resource.relationships[key] =
+                    included[linkage.resource.type to linkage.resource.id]?.let { deserialize(it, included) }
+                        ?: linkage.resource
+                is JsonApiLinkage.ToMany -> {
+                    val (loaded, notIncluded) = linkage.resources.partition { (it.type to it.id) in included }
+                    resource.relationships[key] = loaded
+                        .mapTo(mutableListOf()) { deserialize(included.getValue(it.type to it.id), included) }
+                        .trackChanges { _, list -> resource.relationships.trackChange(key, null, list) }
+                        .also { it.notIncluded = notIncluded }
                 }
             }
         }

@@ -1,12 +1,22 @@
 package it.maicol07.spraypaintkt.extensions
 
-/** A mutable list that tracks every mutation, including iterator and sub-list changes. */
+import it.maicol07.spraypaintkt.JsonApiRelationshipData
+
+/**
+ * A mutable list that tracks every mutation, including iterator and sub-list changes.
+ *
+ * In a to-many relationship it only holds the loaded resources: linkage whose resource was not included in the
+ * response is kept aside and still serialized, so that editing the list does not drop it on the server.
+ * Assign a new list to replace the whole relationship.
+ */
 @Suppress("unused")
 class DirtyList<T>(
     private val delegate: MutableList<T>,
     private val callback: (item: T, list: DirtyList<T>) -> Unit = { _, _ -> },
 ) : AbstractMutableList<T>() {
     private val changes = mutableListOf<T>()
+
+    internal var notIncluded: List<JsonApiRelationshipData> = emptyList()
 
     override val size: Int
         get() = delegate.size

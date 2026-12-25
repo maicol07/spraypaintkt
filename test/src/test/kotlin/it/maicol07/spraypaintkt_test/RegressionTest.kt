@@ -265,4 +265,31 @@ class RegressionTest : FunSpec({
 
         RecordingHttpClient.lastUrl shouldBe "https://example.invalid/network-resources/a%2Fb%20c"
     }
+
+    test("linkage of resources that are not included survives serialization") {
+        val book = Book()
+        book.fromJsonApiResponse(
+            JsonApiSingleResponse.fromJsonApiString(
+                """
+                {"data":{"type":"Book","id":"1","relationships":{
+                    "publisher":{"data":{"type":"Publisher","id":"9"}},
+                    "reviews":{"data":[{"type":"Review","id":"r1"},{"type":"Review","id":"r2"}]}
+                }},"included":[{"type":"Review","id":"r2"}]}
+                """.trimIndent()
+            )
+        )
+        shouldThrow<NoSuchElementException> { book.publisher }
+        book.reviews.map { it.id } shouldBe listOf("r2")
+        fun linkageOf(json: String, name: String) = Json.parseToJsonElement(json)
+            .jsonObject["data"]!!.jsonObject["relationships"]!!.jsonObject[name]!!.jsonObject["data"]!!
+        linkageOf(book.toJsonApiString(), "publisher") shouldBe
+            Json.parseToJsonElement("""{"type":"Publisher","id":"9"}""")
+
+        book.reviews.add(Review().apply { id = "r3" })
+        linkageOf(book.toJsonApiString(onlyDirty = true), "reviews").jsonArray
+            .map { it.jsonObject["id"] } shouldBe listOf("r2", "r3", "r1").map(::JsonPrimitive)
+
+        book.reviews = mutableListOf()
+        linkageOf(book.toJsonApiString(onlyDirty = true), "reviews").jsonArray shouldHaveSize 0
+    }
 })
