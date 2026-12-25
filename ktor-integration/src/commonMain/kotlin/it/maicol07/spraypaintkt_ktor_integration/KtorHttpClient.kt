@@ -6,12 +6,8 @@ import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.accept
-import io.ktor.client.request.delete
-import io.ktor.client.request.get
 import io.ktor.client.request.parameter
-import io.ktor.client.request.patch
-import io.ktor.client.request.post
-import io.ktor.client.request.put
+import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.request.url
 import io.ktor.client.statement.HttpResponse
@@ -96,6 +92,7 @@ class KtorHttpClient(
 
     private suspend fun sendRequest(method: HttpMethod, url: String, parameters: Map<String, String>, body: String? = null): HttpClientResponse {
         val requestBuilder = HttpRequestBuilder().apply {
+            this.method = method
             url(url)
 
             for ((key, value) in parameters) {
@@ -110,13 +107,6 @@ class KtorHttpClient(
             }
         }
 
-        return when (method) {
-            HttpMethod.Get -> getResponseObject(httpClient.get(requestBuilder))
-            HttpMethod.Patch -> getResponseObject(httpClient.patch(requestBuilder))
-            HttpMethod.Post -> getResponseObject(httpClient.post(requestBuilder))
-            HttpMethod.Put -> getResponseObject(httpClient.put(requestBuilder))
-            HttpMethod.Delete -> getResponseObject(httpClient.delete(requestBuilder))
-            else -> throw IllegalArgumentException("Unsupported HTTP method: $method")
-        }
+        return getResponseObject(httpClient.request(requestBuilder))
     }
 }
