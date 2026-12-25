@@ -194,6 +194,10 @@ interface Resource {
         if (response.statusCode in listOf(HTTP_STATUS_OK, HTTP_STATUS_CREATED) && response.body.isNotBlank()) {
             fromJsonApiResponse(JsonApiSingleResponse.fromJsonApiString(response.body))
         }
+        // An accepted write is still pending, and without an ID the resource cannot be addressed by later writes.
+        if (response.statusCode != HTTP_STATUS_ACCEPTED && id != null) {
+            isPersisted = true
+        }
         attributes.clearChanges()
         relationships.clearChanges()
     }

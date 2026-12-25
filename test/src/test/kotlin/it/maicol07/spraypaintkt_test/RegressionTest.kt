@@ -301,4 +301,19 @@ class RegressionTest : FunSpec({
         RecordingHttpClient.lastMethod shouldBe "POST"
         RecordingHttpClient.lastUrl shouldBe "https://example.invalid/network-resources"
     }
+
+    test("a resource created without a response body is updated by the next save") {
+        RecordingHttpClient.response = StubResponse(204, "")
+        val resource = NetworkResource(name = "a").apply { id = "client-1" }
+        resource.save()
+        resource.isPersisted shouldBe true
+        resource.save()
+        RecordingHttpClient.lastMethod shouldBe "PATCH"
+        RecordingHttpClient.lastUrl shouldBe "https://example.invalid/network-resources/client-1"
+
+        RecordingHttpClient.response = StubResponse(202, "")
+        val pending = NetworkResource(name = "a").apply { id = "client-2" }
+        pending.save()
+        pending.isPersisted shouldBe false
+    }
 })
