@@ -62,6 +62,7 @@ private val TRACK_CHANGES = MemberName("it.maicol07.spraypaintkt.extensions", "t
 class ResourceSchemaProcessor(
     private val logger: KSPLogger,
     private val codeGenerator: CodeGenerator,
+    private val registryPackage: String,
 ) : SymbolProcessor {
     lateinit var resolver: Resolver
     private var scopeClass: KSClassDeclaration? = null
@@ -127,7 +128,7 @@ class ResourceSchemaProcessor(
             )
         }
 
-        val file = FileSpec.builder("it.maicol07.spraypaintkt", "ResourceFactoryInitializer")
+        val file = FileSpec.builder(registryPackage, "ResourceFactoryInitializer")
             .addFunction(registerResourcesFun.build())
             .build()
         // Aggregating: a schema added or changed in an incremental build must not drop the other registrations.
@@ -270,7 +271,7 @@ class ResourceSchemaProcessor(
                 .addStatement(
                     "%T.%M()",
                     ResourceRegistry::class,
-                    MemberName("it.maicol07.spraypaintkt", "registerResources")
+                    MemberName(registryPackage, "registerResources")
                 )
                 .build()
         )

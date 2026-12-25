@@ -5,7 +5,6 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import it.maicol07.spraypaintkt.ResourceRegistry
-import it.maicol07.spraypaintkt.registerResources
 import it.maicol07.spraypaintkt_test.models.NetworkResource
 
 class ResourceRegistryTest : FunSpec({

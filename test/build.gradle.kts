@@ -31,6 +31,11 @@ kotlin {
     compilerOptions.allWarningsAsErrors = true
 }
 
+// The sample covers the default package.
+ksp {
+    arg("spraypaintkt.registryPackage", "it.maicol07.spraypaintkt_test")
+}
+
 kotest {
     customGradleTask = true
 }
