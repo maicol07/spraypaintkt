@@ -13,6 +13,7 @@ import com.google.devtools.ksp.processing.SymbolProcessor
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.google.devtools.ksp.symbol.KSPropertyDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.validate
 import com.squareup.kotlinpoet.ANY
@@ -52,6 +53,8 @@ import it.maicol07.spraypaintkt_annotation.ResourceSchema
 import kotlinx.serialization.Serializable
 import net.pearx.kasechange.toSnakeCase
 import kotlin.reflect.KClass
+
+private val TRACK_CHANGES = MemberName("it.maicol07.spraypaintkt.extensions", "trackChanges")
 
 /** Processes [ResourceSchema] annotations in order to create 'model' representations of annotated classes. */
 class ResourceSchemaProcessor(
@@ -149,7 +152,7 @@ class ResourceSchemaProcessor(
         )
 
         val attributes = getAttributesInfo(resourceSchema)
-        val relationships = getRelationshipsInfo(resolver, resourceSchema)
+        val relationships = getRelationshipsInfo(resourceSchema)
 
         logger.info("Generating resource class: $resourceSimpleName")
 
@@ -276,12 +279,12 @@ class ResourceSchemaProcessor(
         "attributes" to CodeBlock.of(
             "%L.%M()",
             "mutableMapOf<String, Any?>()",
-            MemberName("it.maicol07.spraypaintkt.extensions.", "trackChanges")
+            TRACK_CHANGES
         ),
         "relationships" to CodeBlock.of(
             "%L.%M()",
             "mutableMapOf<String, Any?>()",
-            MemberName("it.maicol07.spraypaintkt.extensions.", "trackChanges")
+            TRACK_CHANGES
         ),
         "meta" to CodeBlock.of("%L", "mutableMapOf()"),
         "links" to CodeBlock.of("%L", "mutableMapOf()"),
@@ -313,239 +316,215 @@ class ResourceSchemaProcessor(
     private fun getAttributesInfo(resourceSchema: KSClassDeclaration): List<PropertyInfo> =
         resourceSchema.getAllProperties()
             .filter { it.isAnnotationPresent(Attr::class) }
-            .map { property ->
-                // Workaround for https://github.com/google/ksp/issues/2356
-                val annotation = Attr(
-                    name = property.getAnnotationValue<Attr, String>("name")!!,
-                    autoTransform = property.getAnnotationValue<Attr, Boolean>("autoTransform")!!,
-                    mutable = property.getAnnotationValue<Attr, Boolean>("mutable")!!
-                )
-                val propertyName = property.simpleName.asString()
-                val attributeName = annotation.name.ifEmpty {
-                    if (annotation.autoTransform) propertyName.toSnakeCase() else propertyName
-                }
+            .map(::attributeInfo)
+            .toList()
 
-                logger.info("Generating attribute $propertyName of type ${property.type}")
+    private fun attributeInfo(property: KSPropertyDeclaration): PropertyInfo {
+        // Workaround for https://github.com/google/ksp/issues/2356
+        val annotation = Attr(
+            name = property.getAnnotationValue<Attr, String>("name")!!,
+            autoTransform = property.getAnnotationValue<Attr, Boolean>("autoTransform")!!,
+            mutable = property.getAnnotationValue<Attr, Boolean>("mutable")!!
+        )
+        val propertyName = property.simpleName.asString()
+        val attributeName = annotation.name.ifEmpty {
+            if (annotation.autoTransform) propertyName.toSnakeCase() else propertyName
+        }
 
-                // Check if property type is enum
-                val propertyType = property.type.resolve()
-                val classDeclaration = resolver.getClassDeclarationByName(propertyType.declaration.qualifiedName!!)
-                val isEnum = classDeclaration?.classKind == ClassKind.ENUM_CLASS
+        logger.info("Generating attribute $propertyName of type ${property.type}")
 
-                val typeName = property.type.toTypeName()
-                // Casts to a parameterized type are unchecked because of type erasure: suppress only those.
-                val isUncheckedCast = typeName is ParameterizedTypeName && typeName.typeArguments.any { it != STAR }
+        val classDeclaration =
+            resolver.getClassDeclarationByName(property.type.resolve().declaration.qualifiedName!!)
+        val isEnum = classDeclaration?.classKind == ClassKind.ENUM_CLASS
+        val isMutable = property.isMutable || annotation.mutable
+        val typeName = property.type.toTypeName()
 
-                val spec = PropertySpec.builder(propertyName, typeName)
-                    .addModifiers(KModifier.OVERRIDE)
-                    .mutable(property.isMutable || annotation.mutable)
-                    .getter(
-                        FunSpec.getterBuilder()
-                            .apply {
-                                if (isUncheckedCast) {
-                                    addAnnotation(
-                                        AnnotationSpec.builder(Suppress::class)
-                                            .addMember("%S", "UNCHECKED_CAST").build()
-                                    )
-                                }
-                            }
-                            .addCode("return ")
-                            .beginControlFlow("if (attributes.containsKey(%S))", attributeName)
-                            .addStatement(
-                                "%L",
-                                when {
-                                    isEnum && propertyType.isMarkedNullable -> CodeBlock.of(
-                                        "(attributes[%S] as String?)?.let { %T.valueOf(it) }",
-                                        attributeName,
-                                        property.type.toTypeName().copy(false),
-                                    )
+        val spec = PropertySpec.builder(propertyName, typeName)
+            .addModifiers(KModifier.OVERRIDE)
+            .mutable(isMutable)
+            .getter(attributeGetter(property, attributeName, typeName, isEnum))
+            .apply { if (isMutable) setter(attributeSetter(attributeName, typeName, isEnum)) }
+            .build()
+        return PropertyInfo(spec, attributeName, true, isEnum)
+    }
 
-                                    isEnum -> CodeBlock.of(
-                                        "%T.valueOf(attributes[%S] as String)",
-                                        property.type.toTypeName(),
-                                        attributeName,
-                                    )
+    private fun attributeGetter(
+        property: KSPropertyDeclaration,
+        attributeName: String,
+        typeName: TypeName,
+        isEnum: Boolean,
+    ): FunSpec {
+        val propertyName = property.simpleName.asString()
+        // Casts to a parameterized type are unchecked because of type erasure: suppress only those.
+        val isUncheckedCast = typeName is ParameterizedTypeName && typeName.typeArguments.any { it != STAR }
+        val storedValue = when {
+            isEnum && typeName.isNullable -> CodeBlock.of(
+                "(attributes[%S] as String?)?.let { %T.valueOf(it) }",
+                attributeName,
+                typeName.copy(nullable = false),
+            )
 
-                                    typeName == ANY.copy(nullable = true) -> CodeBlock.of("attributes[%S]", attributeName)
-                                    else -> CodeBlock.of("attributes[%S] as %T", attributeName, typeName)
-                                },
-                            )
-                            .nextControlFlow("else")
-                            .addStatement(
-                                if (!property.isAbstract()) "super.$propertyName"
-                                else if (property.type.resolve().isMarkedNullable) "null" else
-                                    ("throw NoSuchElementException(\"$propertyName not found\")")
-                            )
-                            .endControlFlow()
-                            .build()
-                    )
-                    .let {
-                        if (property.isMutable || annotation.mutable) {
-                            it.setter(
-                                FunSpec.setterBuilder()
-                                    .addParameter("value", property.type.toTypeName())
-                                    .let { builder ->
-                                        if (isEnum) {
-                                            builder.addStatement(
-                                                "attributes[%S] = value%Lname",
-                                                attributeName,
-                                                if (property.type.resolve().isMarkedNullable) "?." else "."
-                                            )
-                                        } else {
-                                            builder.addStatement("attributes[%S] = value", attributeName)
-                                        }
-                                        builder
-                                    }
-                                    .build()
-                            )
-                        } else it
-                    }
-                    .build()
-                PropertyInfo(spec, attributeName, true, isEnum)
-            }.toList()
+            isEnum -> CodeBlock.of("%T.valueOf(attributes[%S] as String)", typeName, attributeName)
+            typeName == ANY.copy(nullable = true) -> CodeBlock.of("attributes[%S]", attributeName)
+            else -> CodeBlock.of("attributes[%S] as %T", attributeName, typeName)
+        }
+        val fallback = when {
+            !property.isAbstract() -> "super.$propertyName"
+            typeName.isNullable -> "null"
+            else -> "throw NoSuchElementException(\"$propertyName not found\")"
+        }
+        return FunSpec.getterBuilder()
+            .apply { if (isUncheckedCast) addAnnotation(suppressUncheckedCast()) }
+            .addCode("return ")
+            .beginControlFlow("if (attributes.containsKey(%S))", attributeName)
+            .addStatement("%L", storedValue)
+            .nextControlFlow("else")
+            .addStatement(fallback)
+            .endControlFlow()
+            .build()
+    }
+
+    private fun attributeSetter(attributeName: String, typeName: TypeName, isEnum: Boolean): FunSpec {
+        val value = when {
+            isEnum && typeName.isNullable -> "value?.name"
+            isEnum -> "value.name"
+            else -> "value"
+        }
+        return FunSpec.setterBuilder()
+            .addParameter("value", typeName)
+            .addStatement("attributes[%S] = $value", attributeName)
+            .build()
+    }
 
     @OptIn(KspExperimental::class)
-    private fun getRelationshipsInfo(
-        resolver: Resolver,
-        resourceSchema: KSClassDeclaration
-    ): List<PropertyInfo> = resourceSchema.getAllProperties()
-        .filter { it.isAnnotationPresent(Relation::class) }
-        .map { property ->
-            // Workaround for https://github.com/google/ksp/issues/2356
-            val annotation = Relation(
-                name = property.getAnnotationValue<Relation, String>("name")!!,
-                autoTransform = property.getAnnotationValue<Relation, Boolean>("autoTransform")!!,
-                mutable = property.getAnnotationValue<Relation, Boolean>("mutable")!!
-            )
-            val propertyName = property.simpleName.asString()
-            val relationName =
-                annotation.name.ifEmpty { if (annotation.autoTransform) propertyName.toSnakeCase() else propertyName }
-            logger.info("Generating attribute $propertyName of type ${property.type}")
+    private fun getRelationshipsInfo(resourceSchema: KSClassDeclaration): List<PropertyInfo> =
+        resourceSchema.getAllProperties()
+            .filter { it.isAnnotationPresent(Relation::class) }
+            .mapNotNull { relationshipInfo(resourceSchema, it) }
+            .toList()
 
-            val relationType = property.type.resolve()
-            val isToMany =
-                relationType.declaration.qualifiedName?.asString() in listOf(
-                    "kotlin.collections.List",
-                    "kotlin.collections.MutableList"
-                ) && relationType.arguments.isNotEmpty()
-            val relationResourceSchema = if (isToMany) {
-                val typeArgument = relationType.arguments.first()
-                typeArgument.type!!.resolve()
-            } else relationType
+    /** Reports an error and returns `null` when the property is not a valid relationship. */
+    private fun relationshipInfo(resourceSchema: KSClassDeclaration, property: KSPropertyDeclaration): PropertyInfo? {
+        // Workaround for https://github.com/google/ksp/issues/2356
+        val annotation = Relation(
+            name = property.getAnnotationValue<Relation, String>("name")!!,
+            autoTransform = property.getAnnotationValue<Relation, Boolean>("autoTransform")!!,
+            mutable = property.getAnnotationValue<Relation, Boolean>("mutable")!!
+        )
+        val propertyName = property.simpleName.asString()
+        val relationName =
+            annotation.name.ifEmpty { if (annotation.autoTransform) propertyName.toSnakeCase() else propertyName }
+        logger.info("Generating attribute $propertyName of type ${property.type}")
 
-            if (property.isMutable) {
-                logger.error("Relationship is a var property where a val is expected", property)
-                return@map null
-            }
+        val relationType = property.type.resolve()
+        val isToMany =
+            relationType.declaration.qualifiedName?.asString() in listOf(
+                "kotlin.collections.List",
+                "kotlin.collections.MutableList"
+            ) && relationType.arguments.isNotEmpty()
 
-            logger.info("Generating relationship $propertyName of type $resourceSchema")
-
-            // Check if the type is a ResourceSchema
-            val relationResourceSchemaName = relationResourceSchema.declaration.qualifiedName?.asString()
-            if (relationResourceSchemaName == null) {
-                logger.error("Relation ResourceSchema not found", property)
-                return@map null
-            }
-            val relationResourceSchemaResolved = resolver.getKotlinClassByName(relationResourceSchemaName)
-            if (
-                relationResourceSchemaResolved!!.annotations.none {
-                    it.annotationType.resolve().declaration.qualifiedName?.asString() ==
-                        ResourceSchema::class.qualifiedName
-                }
-            ) {
-                logger.error("Relationship type is not a ResourceSchema", property)
-                return@map null
-            }
-
-            val resourceTypeName = ClassName.bestGuess(
-                relationResourceSchema.declaration.qualifiedName!!.asString().removeSuffix("Schema")
-            )
-
-            val realType = if (isToMany) {
-                ClassName(
-                    "kotlin.collections",
-                    if (annotation.mutable) "MutableList" else "List"
-                ).parameterizedBy(resourceTypeName).copy(nullable = relationType.isMarkedNullable)
-            } else {
-                resourceTypeName.copy(nullable = relationType.isMarkedNullable)
-            }
-
-            val spec = PropertySpec.builder(propertyName, realType)
-                .mutable(annotation.mutable)
-                .getter(
-                    @Suppress("SpreadOperator")
-                    FunSpec.getterBuilder()
-                        .let { builder ->
-                            if (isToMany) {
-                                builder.addAnnotation(
-                                    AnnotationSpec.builder(Suppress::class)
-                                        .addMember("%S", "UNCHECKED_CAST").build()
-                                )
-                            } else builder
-                        }
-                        .addCode("return ")
-                        .beginControlFlow(
-                            "if (relationships.containsKey(%S) && (${
-                                if (realType.isNullable) "relationships[%S] == null || "
-                                else ""
-                            }relationships[%S] is %T))",
-                            *listOfNotNull(
-                                relationName,
-                                if (realType.isNullable) relationName else null,
-                                relationName,
-                                if (realType is ParameterizedTypeName) realType.copy(
-                                    typeArguments = listOf(
-                                        STAR
-                                    )
-                                ) else realType
-                            ).toTypedArray(),
-                        )
-                        .addStatement("relationships[%S] as %T", relationName, realType)
-                        .nextControlFlow("else")
-                        .addStatement(
-                            "%L",
-                            when {
-                                isToMany && (!property.isAbstract() || !realType.isNullable) -> trackedRelationship(
-                                    if (property.isAbstract()) CodeBlock.of("mutableListOf<%T>()", resourceTypeName)
-                                    else CodeBlock.of(
-                                        "(super.%N as %T)",
-                                        propertyName,
-                                        List::class.asClassName().parameterizedBy(resourceTypeName)
-                                            .copy(nullable = realType.isNullable),
-                                    ),
-                                    relationName,
-                                    realType.isNullable,
-                                )
-
-                                !property.isAbstract() -> CodeBlock.of("super.%N", propertyName)
-                                realType.isNullable -> CodeBlock.of("null")
-                                else -> CodeBlock.of("throw NoSuchElementException(%S)", "$propertyName not found")
-                            },
-                        )
-                        .endControlFlow()
-                        .build()
-                )
-                .let {
-                    if (annotation.mutable) {
-                        it.setter(
-                            FunSpec.setterBuilder()
-                                .addParameter("value", realType)
-                                .addStatement(
-                                    "relationships[%S] = %L",
-                                    relationName,
-                                    if (isToMany) trackedRelationship(CodeBlock.of("value"), relationName, realType.isNullable)
-                                    else CodeBlock.of("value"),
-                                )
-                                .build()
-                        )
-                    } else it
-                }
-                .addModifiers(KModifier.OVERRIDE)
-                .build()
-            PropertyInfo(spec, relationName, false, isToMany = isToMany)
+        if (property.isMutable) {
+            logger.error("Relationship is a var property where a val is expected", property)
+            return null
         }
-        .filterNotNull()
-        .toList()
+
+        logger.info("Generating relationship $propertyName of type $resourceSchema")
+
+        val target = if (isToMany) relationType.arguments.first().type!!.resolve() else relationType
+        val resourceTypeName = relatedResourceName(property, target) ?: return null
+        val typeName = if (isToMany) {
+            ClassName("kotlin.collections", if (annotation.mutable) "MutableList" else "List")
+                .parameterizedBy(resourceTypeName)
+        } else {
+            resourceTypeName
+        }.copy(nullable = relationType.isMarkedNullable)
+
+        val spec = PropertySpec.builder(propertyName, typeName)
+            .mutable(annotation.mutable)
+            .getter(relationshipGetter(property, relationName, typeName, resourceTypeName, isToMany))
+            .apply { if (annotation.mutable) setter(relationshipSetter(relationName, typeName, isToMany)) }
+            .addModifiers(KModifier.OVERRIDE)
+            .build()
+        return PropertyInfo(spec, relationName, false, isToMany = isToMany)
+    }
+
+    /** The generated class of the schema a relationship points at, or `null` after reporting an error. */
+    @OptIn(KspExperimental::class)
+    private fun relatedResourceName(property: KSPropertyDeclaration, target: KSType): ClassName? {
+        val schemaName = target.declaration.qualifiedName?.asString()
+        if (schemaName == null) {
+            logger.error("Relation ResourceSchema not found", property)
+            return null
+        }
+        val isResourceSchema = resolver.getKotlinClassByName(schemaName)!!.annotations.any {
+            it.annotationType.resolve().declaration.qualifiedName?.asString() == ResourceSchema::class.qualifiedName
+        }
+        if (!isResourceSchema) {
+            logger.error("Relationship type is not a ResourceSchema", property)
+            return null
+        }
+        return ClassName.bestGuess(schemaName.removeSuffix("Schema"))
+    }
+
+    private fun relationshipGetter(
+        property: KSPropertyDeclaration,
+        relationName: String,
+        typeName: TypeName,
+        resourceTypeName: ClassName,
+        isToMany: Boolean,
+    ): FunSpec {
+        val propertyName = property.simpleName.asString()
+        // Type arguments are erased at runtime, so only the raw type can be checked.
+        val checkedType = if (typeName is ParameterizedTypeName) typeName.copy(typeArguments = listOf(STAR)) else typeName
+        val nullCheck =
+            if (typeName.isNullable) CodeBlock.of("relationships[%S] == null || ", relationName) else CodeBlock.of("")
+        val fallback = when {
+            isToMany && (!property.isAbstract() || !typeName.isNullable) -> trackedRelationship(
+                if (property.isAbstract()) CodeBlock.of("mutableListOf<%T>()", resourceTypeName)
+                else CodeBlock.of(
+                    "(super.%N as %T)",
+                    propertyName,
+                    List::class.asClassName().parameterizedBy(resourceTypeName).copy(nullable = typeName.isNullable),
+                ),
+                relationName,
+                typeName.isNullable,
+            )
+
+            !property.isAbstract() -> CodeBlock.of("super.%N", propertyName)
+            typeName.isNullable -> CodeBlock.of("null")
+            else -> CodeBlock.of("throw NoSuchElementException(%S)", "$propertyName not found")
+        }
+        return FunSpec.getterBuilder()
+            .apply { if (isToMany) addAnnotation(suppressUncheckedCast()) }
+            .addCode("return ")
+            .beginControlFlow(
+                "if (relationships.containsKey(%S) && (%Lrelationships[%S] is %T))",
+                relationName,
+                nullCheck,
+                relationName,
+                checkedType,
+            )
+            .addStatement("relationships[%S] as %T", relationName, typeName)
+            .nextControlFlow("else")
+            .addStatement("%L", fallback)
+            .endControlFlow()
+            .build()
+    }
+
+    private fun relationshipSetter(relationName: String, typeName: TypeName, isToMany: Boolean): FunSpec {
+        val value = CodeBlock.of("value")
+        return FunSpec.setterBuilder()
+            .addParameter("value", typeName)
+            .addStatement(
+                "relationships[%S] = %L",
+                relationName,
+                if (isToMany) trackedRelationship(value, relationName, typeName.isNullable) else value,
+            )
+            .build()
+    }
+
+    private fun suppressUncheckedCast(): AnnotationSpec =
+        AnnotationSpec.builder(Suppress::class).addMember("%S", "UNCHECKED_CAST").build()
 
     private fun getDefaultConfig(resolver: Resolver): KSClassDeclaration? =
         resolver.getSymbolsWithAnnotation(DefaultInstance::class.qualifiedName!!)
@@ -631,7 +610,7 @@ class ResourceSchemaProcessor(
         val tracked = CodeBlock.of(
             "%L.toMutableList().%M { _, list -> relationships[%S] = list }",
             if (nullable) CodeBlock.of("it") else value,
-            MemberName("it.maicol07.spraypaintkt.extensions", "trackChanges"),
+            TRACK_CHANGES,
             name,
         )
         return if (nullable) CodeBlock.of("%L?.let { %L }", value, tracked) else tracked
