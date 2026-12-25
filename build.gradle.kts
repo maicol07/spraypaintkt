@@ -18,7 +18,7 @@ plugins {
     alias(libs.plugins.android.application).apply(false)
 }
 
-version = System.getenv("LIB_VERSION") ?: "3.0.0-rc5"
+version = System.getenv("LIB_VERSION") ?: "3.0.0"
 
 // Shared publishing setup: published modules only declare their own POM name, description and inception year.
 subprojects {
