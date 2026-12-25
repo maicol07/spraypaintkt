@@ -130,7 +130,8 @@ class ResourceSchemaProcessor(
         val file = FileSpec.builder("it.maicol07.spraypaintkt", "ResourceFactoryInitializer")
             .addFunction(registerResourcesFun.build())
             .build()
-        file.writeTo(codeGenerator, false, symbols.toList().mapNotNull { it.containingFile })
+        // Aggregating: a schema added or changed in an incremental build must not drop the other registrations.
+        file.writeTo(codeGenerator, true, (symbols + listOfNotNull(defaultConfig)).mapNotNull { it.containingFile })
 
         val unableToProcess = symbols.filterNot { it.validate() }.toList()
         return unableToProcess
