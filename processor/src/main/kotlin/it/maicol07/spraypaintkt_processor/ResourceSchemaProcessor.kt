@@ -20,6 +20,8 @@ import com.squareup.kotlinpoet.ANY
 import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
+import com.squareup.kotlinpoet.DOUBLE
+import com.squareup.kotlinpoet.FLOAT
 import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.KModifier
@@ -366,6 +368,11 @@ class ResourceSchemaProcessor(
 
             isEnum -> CodeBlock.of("%T.valueOf(attributes[%S] as String)", typeName, attributeName)
             typeName == ANY.copy(nullable = true) -> CodeBlock.of("attributes[%S]", attributeName)
+            // The deserializer picks the number type from the value, not from the declared type.
+            typeName.copy(nullable = false) == FLOAT -> numberAs(attributeName, typeName.isNullable, "toFloat()")
+            // Going through the decimal representation avoids the Float to Double widening error.
+            typeName.copy(nullable = false) == DOUBLE ->
+                numberAs(attributeName, typeName.isNullable, "toString()", "toDouble()")
             else -> CodeBlock.of("attributes[%S] as %T", attributeName, typeName)
         }
         val fallback = when {
@@ -382,6 +389,11 @@ class ResourceSchemaProcessor(
             .addStatement(fallback)
             .endControlFlow()
             .build()
+    }
+
+    private fun numberAs(attributeName: String, nullable: Boolean, vararg conversions: String): CodeBlock {
+        val (type, call) = if (nullable) "Number?" to "?." else "Number" to "."
+        return CodeBlock.of("(attributes[%S] as $type)" + conversions.joinToString("") { call + it }, attributeName)
     }
 
     private fun attributeSetter(attributeName: String, typeName: TypeName, isEnum: Boolean): FunSpec {

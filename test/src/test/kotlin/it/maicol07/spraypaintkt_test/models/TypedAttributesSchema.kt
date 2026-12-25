@@ -17,4 +17,10 @@ interface TypedAttributesSchema {
 
     @Attr
     val ratingDetails: Any?
+
+    @Attr
+    val rate: Float
+
+    @Attr
+    val amount: Double?
 }

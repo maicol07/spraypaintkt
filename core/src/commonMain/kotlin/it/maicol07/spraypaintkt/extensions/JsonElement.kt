@@ -35,7 +35,7 @@ val JsonElement.extractedContent: Any?
                 return this.jsonPrimitive.content
             }
             return this.jsonPrimitive.booleanOrNull ?: this.jsonPrimitive.intOrNull
-            ?: this.jsonPrimitive.longOrNull ?: this.jsonPrimitive.floatOrNull
+            ?: this.jsonPrimitive.longOrNull ?: this.jsonPrimitive.losslessFloatOrNull
             ?: this.jsonPrimitive.doubleOrNull ?: this.jsonPrimitive.contentOrNull
         }
         if (this is JsonArray) {
@@ -50,6 +50,10 @@ val JsonElement.extractedContent: Any?
         }
         return null
     }
+
+/** The value as a [Float], or `null` when only a [Double] can represent the same decimal. */
+private val JsonPrimitive.losslessFloatOrNull: Float?
+    get() = floatOrNull?.takeIf { it.toString().toDouble() == doubleOrNull }
 
 /**
  * Converts [Any]? to a [JsonElement].

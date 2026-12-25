@@ -12,6 +12,7 @@ import io.ktor.client.engine.cio.CIOEngineConfig
 import it.maicol07.spraypaintkt.JsonApiResource
 import it.maicol07.spraypaintkt.JsonApiSingleResponse
 import it.maicol07.spraypaintkt.SortDirection
+import it.maicol07.spraypaintkt.extensions.extractedContent
 import it.maicol07.spraypaintkt.extensions.trackChanges
 import it.maicol07.spraypaintkt.util.Deserializer
 import it.maicol07.spraypaintkt.util.pluralize
@@ -24,6 +25,7 @@ import it.maicol07.spraypaintkt_test.models.RecordingHttpClient
 import it.maicol07.spraypaintkt_test.models.RelationOptions
 import it.maicol07.spraypaintkt_test.models.Review
 import it.maicol07.spraypaintkt_test.models.StubResponse
+import it.maicol07.spraypaintkt_test.models.TypedAttributes
 import kotlinx.coroutines.Job
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -315,5 +317,24 @@ class RegressionTest : FunSpec({
         val pending = NetworkResource(name = "a").apply { id = "client-2" }
         pending.save()
         pending.isPersisted shouldBe false
+    }
+
+    test("decimals keep their precision and match the declared type") {
+        fun extracted(json: String) = Json.parseToJsonElement(json).extractedContent
+        extracted("4.1") shouldBe 4.1f
+        extracted("123456789.123") shouldBe 123456789.123
+        extracted("1e300") shouldBe 1e300
+
+        fun typed(rate: String, amount: String) = TypedAttributes().apply {
+            fromJsonApiResponse(
+                JsonApiSingleResponse.fromJsonApiString(
+                    """{"data":{"type":"typed-attributes","id":"1","attributes":{"rate":$rate,"amount":$amount}}}"""
+                )
+            )
+        }
+        typed("4.1", "4.1").run { rate to amount } shouldBe (4.1f to 4.1)
+        typed("123456789.123", "123456789.123").run { rate to amount } shouldBe (123456789.123f to 123456789.123)
+        typed("4", "4").run { rate to amount } shouldBe (4f to 4.0)
+        typed("4", "null").amount shouldBe null
     }
 })
