@@ -136,7 +136,7 @@ class Scope<R: Resource>(private val resourceClass: KClass<R>, options: Scope<R>
      */
     @ScopeMethod
     suspend fun lastOrNull(): RecordProxy<R?> {
-        val oldSort = HashMap(sort)
+        val oldSort = sort.toMap()
         if (sort.isEmpty()) {
             sort["id"] = SortDirection.DESC
         } else {

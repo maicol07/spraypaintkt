@@ -95,4 +95,12 @@ class ScopeTest : FunSpec({
         book.reader shouldBeSameInstanceAs book.author
         book.reviews.single().book shouldBeSameInstanceAs book
     }
+
+    test("last keeps the precedence of the sort fields") {
+        RecordingHttpClient.response = StubResponse(200, """{"data":[]}""")
+        val scope = NetworkResource.scope().order("id").order("name")
+        scope.lastOrNull()
+        RecordingHttpClient.lastParameters["sort"] shouldBe "-id,-name"
+        scope.sort.keys.toList() shouldBe listOf("id", "name")
+    }
 })
