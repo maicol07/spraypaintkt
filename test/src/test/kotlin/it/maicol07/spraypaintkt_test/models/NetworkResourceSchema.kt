@@ -14,19 +14,25 @@ internal data class StubResponse(
 
 internal object RecordingHttpClient : HttpClient {
     var response = StubResponse(200, "{\"data\":[]}")
+    var lastMethod: String = ""
     var lastUrl: String = ""
     var lastParameters: Map<String, String> = emptyMap()
 
     override suspend fun get(url: String, parameters: Map<String, String>): HttpClientResponse {
-        lastUrl = url
         lastParameters = parameters
+        return record("GET", url)
+    }
+
+    private fun record(method: String, url: String): HttpClientResponse {
+        lastMethod = method
+        lastUrl = url
         return response
     }
 
-    override suspend fun patch(url: String, body: String, parameters: Map<String, String>) = response
-    override suspend fun post(url: String, body: String, parameters: Map<String, String>) = response
-    override suspend fun put(url: String, body: String, parameters: Map<String, String>) = response
-    override suspend fun delete(url: String, parameters: Map<String, String>) = response
+    override suspend fun patch(url: String, body: String, parameters: Map<String, String>) = record("PATCH", url)
+    override suspend fun post(url: String, body: String, parameters: Map<String, String>) = record("POST", url)
+    override suspend fun put(url: String, body: String, parameters: Map<String, String>) = record("PUT", url)
+    override suspend fun delete(url: String, parameters: Map<String, String>) = record("DELETE", url)
 }
 
 data object RegressionConfig : JsonApiConfig {

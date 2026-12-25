@@ -182,11 +182,10 @@ interface Resource {
      */
     @Throws(JsonApiException::class, CancellationException::class)
     suspend fun save() {
-        val url = toUrl()
         val response = if (isPersisted) {
-            companion.config.httpClient.patch(url, toJsonApiString(onlyDirty = true))
+            companion.config.httpClient.patch(toUrl(), toJsonApiString(onlyDirty = true))
         } else {
-            companion.config.httpClient.post(url, toJsonApiString())
+            companion.config.httpClient.post(companion.urlForResource(), toJsonApiString())
         }
         if (response.statusCode !in HTTP_STATUS_SUCCESSFUL) {
             throw JsonApiException(response.statusCode, response.body)

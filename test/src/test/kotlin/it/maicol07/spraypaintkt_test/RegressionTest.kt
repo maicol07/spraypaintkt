@@ -292,4 +292,13 @@ class RegressionTest : FunSpec({
         book.reviews = mutableListOf()
         linkageOf(book.toJsonApiString(onlyDirty = true), "reviews").jsonArray shouldHaveSize 0
     }
+
+    test("creating a resource with a client-generated ID posts to the collection") {
+        RecordingHttpClient.response = StubResponse(
+            201, """{"data":{"type":"network-resource","id":"client-1"}}"""
+        )
+        NetworkResource(name = "a").apply { id = "client-1" }.save()
+        RecordingHttpClient.lastMethod shouldBe "POST"
+        RecordingHttpClient.lastUrl shouldBe "https://example.invalid/network-resources"
+    }
 })
