@@ -243,10 +243,14 @@ class ResourceSchemaProcessor(
                         ?.asType(emptyList())
                         ?.toTypeName()
                         ?: defaultConfig?.asType(emptyList())?.toTypeName()
-                        ?: logger.error(
-                            "No default JsonApiConfig found. Provide one in @ResourceSchema or mark a " +
-                                "JsonApiConfig object with @DefaultInstance"
-                        ),
+                        // The reported error fails the build: the placeholder never reaches the compiler.
+                        ?: ANY.also {
+                            logger.error(
+                                "No default JsonApiConfig found. Provide one in @ResourceSchema or mark a " +
+                                    "JsonApiConfig object with @DefaultInstance",
+                                resourceSchema
+                            )
+                        },
                 )
                 .build()
         )
