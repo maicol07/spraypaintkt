@@ -1,5 +1,4 @@
 import com.google.devtools.ksp.gradle.KspAATask
-import org.jetbrains.compose.ExperimentalComposeLibrary
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
@@ -48,18 +47,11 @@ kotlin {
             implementation(compose.foundation)
             implementation(compose.material3)
             implementation(compose.materialIconsExtended)
-            implementation(compose.components.uiToolingPreview)
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.logging)
             implementation(project(":core"))
             implementation(project(":annotation"))
             implementation(project(":ktor-integration"))
-        }
-
-        commonTest.dependencies {
-            implementation(kotlin("test"))
-            @OptIn(ExperimentalComposeLibrary::class)
-            implementation(compose.uiTest)
         }
 
         androidMain.dependencies {
@@ -73,7 +65,6 @@ kotlin {
         }
 
         jsMain.dependencies {
-            implementation(compose.html.core)
             implementation(libs.ktor.client.js)
         }
 

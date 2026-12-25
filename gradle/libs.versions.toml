@@ -17,7 +17,6 @@ kotest = "6.2.7"
 # Sample
 compose = "1.13.0"
 androidx-activityCompose = "1.13.0"
-androidx-uiTest = "1.13.1"
 androidx-core = "1.19.1"
 
 [libraries]
@@ -40,8 +39,6 @@ kotest-framework-engine = { module = "io.kotest:kotest-framework-engine", versio
 # Sample
 androidx-activityCompose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activityCompose" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidx-core" }
-androidx-uitest-testManifest = { module = "androidx.compose.ui:ui-test-manifest", version.ref = "androidx-uiTest" }
-androidx-uitest-junit4 = { module = "androidx.compose.ui:ui-test-junit4", version.ref = "androidx-uiTest" }
 
 [plugins]
 androidKmpLibrary = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
