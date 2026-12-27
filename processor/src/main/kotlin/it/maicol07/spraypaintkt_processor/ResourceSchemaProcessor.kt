@@ -14,6 +14,7 @@ import com.google.devtools.ksp.processing.SymbolProcessor
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.google.devtools.ksp.symbol.KSFile
 import com.google.devtools.ksp.symbol.KSPropertyDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.validate
@@ -67,23 +68,25 @@ class ResourceSchemaProcessor(
 ) : SymbolProcessor {
     lateinit var resolver: Resolver
     private var scopeClass: KSClassDeclaration? = null
+    private val registeredResources = mutableListOf<ClassName>()
+    private val registryOriginatingFiles = mutableSetOf<KSFile>()
 
     override fun process(resolver: Resolver): List<KSAnnotated> {
         this.resolver = resolver
         this.scopeClass = resolver.getClassDeclarationByName(Scope::class.qualifiedName!!)
-
-        // Create function to initialize ResourceFactory
-        val registerResourcesFun = FunSpec.builder("registerResources")
-            .receiver(ResourceRegistry::class)
 
         val symbols = resolver.getSymbolsWithAnnotation(ResourceSchema::class.qualifiedName!!)
             .filterIsInstance(KSClassDeclaration::class.java)
             .toList()
         if (symbols.isEmpty()) return emptyList()
 
-        val defaultConfig = getDefaultConfig(resolver)
+        val (validSymbols, unableToProcess) = symbols.partition { it.validate(apiFeatures = object : ApiFeatures {}) }
+        if (validSymbols.isEmpty()) return unableToProcess
 
-        for (resourceSchema in symbols) {
+        val defaultConfig = getDefaultConfig(resolver)
+        defaultConfig?.containingFile?.let(registryOriginatingFiles::add)
+
+        for (resourceSchema in validSymbols) {
             logger.info("Found annotated class: ${resourceSchema.qualifiedName?.asString()}")
 
             if (!resourceSchema.simpleName.asString().endsWith("Schema")) {
@@ -122,6 +125,19 @@ class ResourceSchemaProcessor(
                 listOfNotNull(defaultConfig?.containingFile) + resourceFile.originatingKSFiles()
             )
 
+            registeredResources.add(resourceClassName)
+            resourceSchema.containingFile?.let(registryOriginatingFiles::add)
+        }
+
+        return unableToProcess
+    }
+
+    override fun finish() {
+        if (registeredResources.isEmpty()) return
+
+        val registerResourcesFun = FunSpec.builder("registerResources")
+            .receiver(ResourceRegistry::class)
+        for (resourceClassName in registeredResources) {
             registerResourcesFun.addStatement(
                 "registerResource<%T>(%T.Companion)",
                 resourceClassName,
