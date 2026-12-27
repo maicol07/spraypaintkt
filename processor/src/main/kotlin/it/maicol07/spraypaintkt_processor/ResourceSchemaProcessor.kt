@@ -1,5 +1,6 @@
 package it.maicol07.spraypaintkt_processor
 
+import com.google.devtools.ksp.ApiFeatures
 import com.google.devtools.ksp.KspExperimental
 import com.google.devtools.ksp.getClassDeclarationByName
 import com.google.devtools.ksp.getDeclaredFunctions
@@ -134,7 +135,7 @@ class ResourceSchemaProcessor(
         // Aggregating: a schema added or changed in an incremental build must not drop the other registrations.
         file.writeTo(codeGenerator, true, (symbols + listOfNotNull(defaultConfig)).mapNotNull { it.containingFile })
 
-        val unableToProcess = symbols.filterNot { it.validate() }.toList()
+        val unableToProcess = symbols.filterNot { it.validate(apiFeatures = object : ApiFeatures {}) }.toList()
         return unableToProcess
     }
 
