@@ -108,6 +108,7 @@ dependencies {
     dokka(project(":annotation"))
     dokka(project(":core"))
     dokka(project(":ktor-integration"))
+    dokka(project(":openapi-generator"))
     dokka(project(":processor"))
 }
 
