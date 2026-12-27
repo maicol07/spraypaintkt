@@ -295,6 +295,13 @@ class RegressionTest : FunSpec({
         linkageOf(book.toJsonApiString(onlyDirty = true), "reviews").jsonArray
             .map { it.jsonObject["id"] } shouldBe listOf("r2", "r3", "r1").map(::JsonPrimitive)
 
+        book.reviews.add(Review().apply { id = "r1" })
+        linkageOf(book.toJsonApiString(onlyDirty = true), "reviews").jsonArray
+            .map { it.jsonObject["id"] } shouldBe listOf("r2", "r3", "r1").map(::JsonPrimitive)
+
+        book.reviews = mutableListOf(Review(), Review())
+        linkageOf(book.toJsonApiString(onlyDirty = true), "reviews").jsonArray shouldHaveSize 2
+
         book.reviews = mutableListOf()
         linkageOf(book.toJsonApiString(onlyDirty = true), "reviews").jsonArray shouldHaveSize 0
     }

@@ -32,8 +32,12 @@ interface Resource {
     private fun relationshipData(value: Any?): Any? = when (value) {
         null -> null
         is List<*> -> {
-            val notIncluded = (value as? DirtyList<*>)?.notIncluded.orEmpty().map { it.identifier() }
-            (value.mapNotNull { (it as? Resource)?.identifier() } + notIncluded).distinct()
+            val loaded = value.mapNotNull { (it as? Resource)?.identifier() }
+            val loadedIds = loaded.filter { it["id"] != null }.toSet()
+            val notIncluded = (value as? DirtyList<*>)?.notIncluded.orEmpty()
+                .map { it.identifier() }
+                .filterNot { it in loadedIds }
+            loaded + notIncluded
         }
         is Resource -> value.identifier()
         is JsonApiRelationshipData -> value.identifier()
