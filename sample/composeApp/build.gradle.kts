@@ -41,10 +41,10 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(compose.runtime)
-            implementation(compose.foundation)
-            implementation(compose.material3)
-            implementation(compose.materialIconsExtended)
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
+            implementation(libs.compose.materialIconsCore)
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.logging)
             implementation(project(":core"))
@@ -58,7 +58,8 @@ kotlin {
         }
 
         jvmMain.dependencies {
-            implementation(compose.desktop.currentOs)
+            implementation(libs.compose.ui)
+            implementation(libs.compose.uiToolingPreview)
             implementation(libs.ktor.client.cio)
         }
 

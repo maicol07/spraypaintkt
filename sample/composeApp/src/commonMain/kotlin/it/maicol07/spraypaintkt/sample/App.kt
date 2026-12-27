@@ -171,10 +171,11 @@ fun BookDetail(book: Book) {
             items(book.reviews) { review ->
                 ListItem(
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    headlineContent = { Text(review.reader.name) },
                     supportingContent = { Text("By ${review.reader.name} on ${review.created}") },
                     leadingContent = { Icon(Icons.Outlined.Star, contentDescription = null) }
-                )
+                ) {
+                    Text(review.reader.name)
+                }
             }
         }
     }

@@ -47,7 +47,7 @@ Inspect `ktor-integration/build/outputs/aar/ktor-integration.aar!/AndroidManifes
 - Compose Multiplatform 1.11 dropped the `iosX64` and `macosX64` targets, so `sample/composeApp` no longer declares `iosX64()`. The libraries still publish `iosX64`.
 - Kotlin 2.5 makes `macosX64()` a compile error, so the libraries no longer publish `macosX64`. This is a breaking change for Intel Mac consumers and needs a release note. `wasmWasi` runs on `wasmtime()` instead of the deprecated `nodejs()`.
 - Compose 1.13 requires compileSdk 37.1, so `sample/androidApp` sets `minorApiLevel = 1`.
-- The `compose.runtime` / `compose.material3` / `compose.html` Gradle DSL accessors are deprecated in Compose 1.11; declare the dependencies through the version catalog instead.
+- The `compose.*` dependency accessors of the Compose Gradle plugin are deprecated; the sample declares Compose through the version catalog. `material-icons-core` is pinned at 1.7.3, its last published version.
 - JSON:API response wrappers use serializable wire DTOs in 3.0.0-rc1. Dynamic attributes and metadata use `Map<String, JsonElement>` and map to Kotlin values at the resource boundary.
 - Duplicate `resourceType` registrations intentionally resolve to the first registered schema for compatibility. A future major version should reject ambiguity or require an explicit discriminator.
 - `JsonElement.extractedContent` narrows numbers by value, not by declared format, so an attribute is `Int` or `Long` depending on the payload. Generated getters convert only `Float` and `Double`. `openapi-generator` therefore ignores `format` and emits `Int`/`Float`; a typed numeric contract needs a core fix first.

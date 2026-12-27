@@ -29,5 +29,5 @@ dependencies {
     implementation(projects.sample.composeApp)
     implementation(libs.androidx.activityCompose)
     implementation(libs.ktor.client.cio)
-    implementation(compose.uiTooling)
+    implementation(libs.compose.uiTooling)
 }
