@@ -14,7 +14,8 @@ class ResourceSchemaAnnotationProvider : SymbolProcessorProvider {
         return ResourceSchemaProcessor(
             logger = environment.logger,
             codeGenerator = environment.codeGenerator,
-            registryPackage = environment.options[REGISTRY_PACKAGE_OPTION] ?: "it.maicol07.spraypaintkt",
+            registryPackage = environment.options[REGISTRY_PACKAGE_OPTION]?.ifBlank { null }
+                ?: "it.maicol07.spraypaintkt",
         )
     }
 }
