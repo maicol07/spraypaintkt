@@ -21,7 +21,7 @@ plugins {
     alias(libs.plugins.android.application).apply(false)
 }
 
-version = System.getenv("LIB_VERSION") ?: "3.0.0-rc6"
+version = System.getenv("LIB_VERSION") ?: "3.0.0"
 
 // Patched versions of the npm tooling that Kotlin 2.5.0 and mocha 11 pin to vulnerable releases.
 // After changing them run: ./gradlew rootPackageJson wasmRootPackageJson --rerun-tasks, then kotlinUpgradeYarnLock kotlinWasmUpgradeYarnLock.
