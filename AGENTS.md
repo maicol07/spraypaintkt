@@ -6,7 +6,7 @@ Spraypaint.kt is a Kotlin Multiplatform JSON:API client. KSP generates concrete 
 
 ## Stack
 
-- Kotlin 2.5, KSP 2.3.15, kotlinx.serialization.
+- Kotlin 2.5, KSP 2.3.16, kotlinx.serialization.
 - Gradle 9.9 with Java 21 toolchains. AGP 9.5.
 - Ktor 3 for the optional HTTP adapter.
 - swagger-parser 2.1 + KotlinPoet for the JVM-only OpenAPI schema generator.
@@ -22,7 +22,7 @@ Spraypaint.kt is a Kotlin Multiplatform JSON:API client. KSP generates concrete 
 - Public JSON/API input is untrusted. Validate shapes and throw specific serialization/protocol errors.
 - Keep generated code simple. Add one regression test in `test` for every processor or wire-format bug.
 - Tests are deterministic by default. Set `RUN_LIVE_TESTS=true` only for explicit integration runs against the demo API.
-- Java/Kotlin bytecode targets are 21. Android min SDK is 26 and compile SDK is 37. Only `sample/composeApp` sets `targetSdk`, at 36; libraries deliberately leave it unset (`android.sdk.defaultTargetSdkToCompileSdkIfUnset=false`).
+- Java/Kotlin bytecode targets are 21. Android min SDK is 26 and compile SDK is 37. Only `sample/androidApp` sets `targetSdk`, at 36; libraries deliberately leave it unset (`android.sdk.defaultTargetSdkToCompileSdkIfUnset=false`).
 - KSP only applies to the source set it is declared for. A test source set needs an explicit `kspTest(...)`.
 - Kotest 6 skips `jvmKotest` unless the module declares `kotest { customGradleTask = true }`. Without it the task is silently skipped and no test runs.
 - `registerResources()` is generated in the package set by the KSP option `spraypaintkt.registryPackage`; `test` overrides it, `sample` covers the default.
