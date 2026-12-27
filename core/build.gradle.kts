@@ -6,7 +6,7 @@ plugins {
     kotlin("plugin.serialization")
     alias(libs.plugins.androidKmpLibrary)
     alias(libs.plugins.mavenPublish)
-    alias(libs.plugins.dokkatoo.html)
+    alias(libs.plugins.dokka)
 }
 
 kotlin {

@@ -57,4 +57,4 @@ Inspect `ktor-integration/build/outputs/aar/ktor-integration.aar!/AndroidManifes
 - iOS framework embedding cannot be executed on Windows; verify it in Xcode/macOS CI.
 - Snapshot publishing targets GitHub Packages only; Maven Central publishing is release-only.
 - An injected Ktor `HttpClient` is caller-owned and is not closed by `KtorHttpClient.close()`.
-- Dokkatoo 2.4 uses Dokka 1.9 and must run on JDK 21; JDK 25 fails inside Dokka's Java-version parser.
+- Docs use Dokka 2 (`:dokkaGenerate`). The publish plugin detects it and puts the Dokka HTML in the `javadoc` jar of every publication.

@@ -1,6 +1,6 @@
 import com.vanniktech.maven.publish.DeploymentValidation
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
-import java.net.URI
+import org.jetbrains.dokka.gradle.DokkaExtension
 
 plugins {
     //trick: for the same plugin versions in all sub-modules
@@ -8,8 +8,7 @@ plugins {
     kotlin("multiplatform") version libs.versions.kotlin apply false
     kotlin("plugin.serialization") version libs.versions.kotlin apply false
     alias(libs.plugins.mavenPublish) apply false
-    alias(libs.plugins.dokkatoo.html)
-    alias(libs.plugins.dokkatoo.javadoc)
+    alias(libs.plugins.dokka)
     alias(libs.plugins.ksp) apply false
 
     // Sample
@@ -70,25 +69,27 @@ subprojects {
             }
         }
     }
+
+    plugins.withId("org.jetbrains.dokka") {
+        extensions.configure<DokkaExtension> {
+            dokkaSourceSets.configureEach {
+                sourceLink {
+                    localDirectory = rootProject.projectDir
+                    remoteUrl("https://github.com/maicol07/spraypaintkt/tree/main")
+                }
+            }
+        }
+    }
 }
 
 dependencies {
-    dokkatoo(project(":annotation"))
-    dokkatoo(project(":core"))
-    dokkatoo(project(":ktor-integration"))
-    dokkatoo(project(":processor"))
+    dokka(project(":annotation"))
+    dokka(project(":core"))
+    dokka(project(":ktor-integration"))
+    dokka(project(":processor"))
 }
 
-dokkatoo {
+dokka {
     moduleName.set("SpraypaintKT")
     moduleVersion.set(version as String)
-
-    dokkatooSourceSets.configureEach {
-        // Read docs for more details: https://kotlinlang.org/docs/dokka-gradle.html#source-link-configuration
-        sourceLink {
-            localDirectory = rootProject.projectDir
-            remoteUrl = URI.create("https://github.com/maicol07/spraypaintkt")
-            remoteLineSuffix = "#L"
-        }
-    }
 }

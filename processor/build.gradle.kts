@@ -2,7 +2,7 @@ plugins {
     kotlin("jvm")
     alias(libs.plugins.ksp)
     alias(libs.plugins.mavenPublish)
-    alias(libs.plugins.dokkatoo.html)
+    alias(libs.plugins.dokka)
 }
 
 dependencies {

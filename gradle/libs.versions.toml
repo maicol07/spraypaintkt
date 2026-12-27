@@ -10,7 +10,7 @@ swaggerParser = "2.1.49"
 ktor = "3.6.3"
 logbackClassic = "1.6.10"
 mavenPublish = "0.37.0"
-dokkatoo = "2.4.0"
+dokka = "2.3.1"
 ksp = "2.3.16"
 kotest = "6.3.0"
 
@@ -50,8 +50,7 @@ compose-uiToolingPreview = { module = "org.jetbrains.compose.ui:ui-tooling-previ
 
 [plugins]
 androidKmpLibrary = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
-dokkatoo-html = { id = "dev.adamko.dokkatoo-html", version.ref = "dokkatoo" }
-dokkatoo-javadoc = { id = "dev.adamko.dokkatoo-javadoc", version.ref = "dokkatoo" }
+dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
 kotest = { id = "io.kotest", version.ref = "kotest" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 mavenPublish = { id = "com.vanniktech.maven.publish", version.ref = "mavenPublish" }
