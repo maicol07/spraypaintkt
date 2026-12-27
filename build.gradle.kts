@@ -1,6 +1,10 @@
 import com.vanniktech.maven.publish.DeploymentValidation
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
 import org.jetbrains.dokka.gradle.DokkaExtension
+import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnPlugin
+import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnRootExtension
+import org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnPlugin
+import org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnRootExtension
 
 plugins {
     //trick: for the same plugin versions in all sub-modules
@@ -18,6 +22,24 @@ plugins {
 }
 
 version = System.getenv("LIB_VERSION") ?: "3.0.0-rc5"
+
+// Patched versions of the npm tooling that Kotlin 2.5.0 and mocha 11 pin to vulnerable releases.
+// After changing them run: ./gradlew rootPackageJson wasmRootPackageJson --rerun-tasks, then kotlinUpgradeYarnLock kotlinWasmUpgradeYarnLock.
+plugins.withType<YarnPlugin> {
+    extensions.configure<YarnRootExtension> {
+        resolution("ws", "8.23.4")
+        resolution("**/mocha/diff", "8.0.4")
+        resolution("**/mocha/glob", "14.0.9")
+        resolution("**/mocha/**/minimatch", "11.0.28")
+        resolution("**/mocha/serialize-javascript", "7.1.6")
+        resolution("**/karma-webpack/minimatch", "11.0.28")
+    }
+}
+plugins.withType<WasmYarnPlugin> {
+    extensions.configure<WasmYarnRootExtension> {
+        resolution("ws", "8.23.4")
+    }
+}
 
 // Shared publishing setup: published modules only declare their own POM name, description and inception year.
 subprojects {
