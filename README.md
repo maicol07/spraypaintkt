@@ -1,4 +1,10 @@
-# Spraypaint.kt
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg">
+    <img alt="Spraypaint.kt" src="docs/assets/banner-light.svg" width="540">
+  </picture>
+</p>
 
 > Inspired by [Spraypaint.JS](https://github.com/graphiti-api/spraypaint.js)
 

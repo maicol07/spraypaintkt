@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 180" fill="none" role="img" aria-labelledby="title">
+  <title id="title">Spraypaint.kt — Kotlin Multiplatform JSON:API Client</title>
+  <defs>
+    <linearGradient id="street-grad" x1="32" y1="224" x2="224" y2="32" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7F52FF"/>
+      <stop offset="45%" stop-color="#E11D8F"/>
+      <stop offset="100%" stop-color="#FF6B00"/>
+    </linearGradient>
+    <linearGradient id="splash-grad" x1="40" y1="40" x2="220" y2="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF7A00"/>
+      <stop offset="50%" stop-color="#E11D8F"/>
+      <stop offset="100%" stop-color="#7F52FF"/>
+    </linearGradient>
+    <linearGradient id="kt-text-grad" x1="500" y1="54" x2="620" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF7A00"/>
+      <stop offset="50%" stop-color="#E11D8F"/>
+      <stop offset="100%" stop-color="#9B72FF"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Logo mark scaled to 156x156 centered vertically -->
+  <g transform="translate(12, 12) scale(0.61)">
+    <path d="M52 84
+             C36 68, 56 36, 86 44
+             C102 22, 146 22, 162 46
+             C194 34, 224 62, 212 94
+             C236 112, 230 156, 202 168
+             C206 184, 198 196, 188 196
+             C180 196, 178 184, 178 178
+             C170 184, 166 196, 166 210
+             C166 222, 150 222, 150 210
+             C150 196, 146 188, 134 190
+             C118 206, 84 204, 72 184
+             C64 192, 64 204, 56 204
+             C46 204, 46 190, 50 176
+             C28 164, 26 122, 48 106
+             C44 98, 46 90, 52 84 Z"
+          fill="url(#splash-grad)"/>
+    <circle cx="32" cy="54" r="6" fill="#FF7A00"/>
+    <circle cx="222" cy="42" r="7" fill="#E11D8F"/>
+    <circle cx="234" cy="184" r="5" fill="#7F52FF"/>
+    <circle cx="36" cy="212" r="4.5" fill="#7F52FF"/>
+    <circle cx="198" cy="218" r="5.5" fill="#E11D8F"/>
+
+    <g transform="translate(124, 130) rotate(-18)">
+      <rect x="-36" y="-26" width="78" height="106" rx="14" fill="#141422"/>
+      <rect x="-42" y="-32" width="78" height="106" rx="14" fill="#181826" stroke="#FFFFFF" stroke-width="5"/>
+      <path d="M-34 -32 C-34 -54, -18 -60, -3 -60 C12 -60, 28 -54, 28 -32 Z" fill="#2A2B40" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round"/>
+      <rect x="-16" y="-80" width="26" height="20" rx="5" fill="#FFFFFF" stroke="#181826" stroke-width="4"/>
+      <circle cx="2" cy="-70" r="4" fill="#FF6B00"/>
+      <rect x="-34" y="-12" width="62" height="68" rx="6" fill="url(#street-grad)"/>
+      <path d="M12 -2 L-16 14 L8 26 L-20 44" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+
+  <!-- Wordmark -->
+  <text x="190" y="98" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="66" font-weight="800" letter-spacing="-1.5" fill="#F5F7FA">Spraypaint<tspan fill="url(#kt-text-grad)">.kt</tspan></text>
+
+  <!-- Tagline -->
+  <text x="193" y="132" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="500" letter-spacing="0.2" fill="#9DA5B4">Kotlin Multiplatform JSON:API Client</text>
+</svg>
