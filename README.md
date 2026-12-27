@@ -2,50 +2,111 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg">
-    <img alt="Spraypaint.kt" src="docs/assets/banner-light.svg" width="540">
+    <img alt="Spraypaint.kt" src="docs/assets/banner-light.svg" width="520">
   </picture>
 </p>
 
-> Inspired by [Spraypaint.JS](https://github.com/graphiti-api/spraypaint.js)
+<p align="center">
+  <a href="https://central.sonatype.com/search?q=g:it.maicol07.spraypaintkt"><img alt="Maven Central" src="https://img.shields.io/maven-central/v/it.maicol07.spraypaintkt/core?label=Maven%20Central&color=7F52FF"></a>
+  <a href="https://kotlinlang.org"><img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white"></a>
+  <a href="https://maicol07.github.io/spraypaintkt/"><img alt="API Docs" src="https://img.shields.io/badge/API%20Docs-Dokka-E11D8F"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-Apache%202.0-FF6B00"></a>
+</p>
 
-Kotlin Multiplatform library for interacting with JSON:API-compliant APIs, generated from annotated schemas with KSP.
+<p align="center">
+  Type-safe <a href="https://jsonapi.org/">JSON:API</a> client for Kotlin Multiplatform, inspired by <a href="https://github.com/graphiti-api/spraypaint.js">Spraypaint.JS</a>.<br>
+  Define annotated resource schemas and let KSP generate the concrete models, queries, and relationship wiring at compile time.
+</p>
 
-## Modules
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#defining-schemas">Schemas</a> ·
+  <a href="#querying-and-crud">Querying & CRUD</a> ·
+  <a href="#ktor-integration">Ktor</a> ·
+  <a href="docs/openapi-generation.md">OpenAPI</a> ·
+  <a href="docs/migration-3.0.md">3.0 Migration</a>
+</p>
 
-- `core`: resource model, queries, serialization and HTTP abstraction.
-- `annotation`: `@ResourceSchema`, `@Attr`, `@Relation` and `@DefaultInstance`.
-- `processor`: KSP resource generator.
-- `openapi-generator`: writes resource schemas from a JSON:API OpenAPI document (see [docs/openapi-generation.md](docs/openapi-generation.md)).
-- `ktor-integration`: Ktor implementation of the HTTP abstraction.
+---
 
-## Installation
+## Quick start
 
-### Android/Jvm only
-Add the following to your `build.gradle.kts` file:
+1. Declare a default `JsonApiConfig`:
+
 ```kotlin
-plugins {
-    id("com.google.devtools.ksp") version "2.3.11"
-}
-
-dependencies {
-    implementation("it.maicol07.spraypaintkt:core:$version")
-    implementation("it.maicol07.spraypaintkt:annotation:$version")
-    ksp("it.maicol07.spraypaintkt:processor:$version")
+@DefaultInstance
+data object AppJsonApiConfig : JsonApiConfig {
+    override val baseUrl: String = "https://api.example.com"
+    override val paginationStrategy = PaginationStrategy.OFFSET_BASED
+    override val httpClient: HttpClient = KtorHttpClient()
 }
 ```
 
-### Multiplatform
-Add the following to your `build.gradle.kts` file:
+2. Define your resource schemas (interfaces or abstract classes ending in `Schema`):
+
+```kotlin
+@ResourceSchema(resourceType = "books", endpoint = "books")
+interface BookSchema {
+    @Attr val title: String
+    @Relation val author: PersonSchema
+    @Relation val reviews: List<ReviewSchema>
+}
+```
+
+3. Build the project. KSP generates `Book`, `Person`, and `Review` in the same package:
+
+```kotlin
+// Query with filters, sorting, pagination, and included relationships
+val books = Book
+    .includes("author", "reviews")
+    .where("title", "Dune")
+    .order("title", SortDirection.ASC)
+    .per(20).page(1)
+    .all()
+    .data
+
+// Create, update, and delete
+val book = Book().apply { title = "Dune Messiah" }
+book.save()
+book.destroy()
+```
+
+---
+
+## Modules and targets
+
+| Module | Coordinate | Purpose |
+| :--- | :--- | :--- |
+| `core` | `it.maicol07.spraypaintkt:core` | Resource model, query builder, JSON:API serialization, and `HttpClient` interface |
+| `annotation` | `it.maicol07.spraypaintkt:annotation` | `@ResourceSchema`, `@Attr`, `@Relation`, and `@DefaultInstance` |
+| `processor` | `it.maicol07.spraypaintkt:processor` | KSP code generator for concrete resource classes and registry bootstrap |
+| `ktor-integration` | `it.maicol07.spraypaintkt:ktor-integration` | Optional Ktor 3 implementation of `HttpClient` |
+| `openapi-generator` | Gradle task (`:openapi-generator`) | Generates `*Schema` interfaces from a JSON:API OpenAPI document |
+
+**Supported targets:** JVM (Java 21), Android (minSdk 26), iOS (`iosArm64`, `iosSimulatorArm64`, `iosX64`), macOS (`macosArm64`), JS (Browser, Node.js), WasmJS (Browser, Node.js, D8), WasmWasi (Wasmtime), Linux (`linuxX64`), Windows (`mingwX64`).
+
+---
+
+## Installation
+
+### Kotlin Multiplatform
+
 ```kotlin
 plugins {
-    kotlin("multiplatform") version "2.4.10"
-    id("com.google.devtools.ksp") version "2.3.11"
+    kotlin("multiplatform") version "2.5.0"
+    id("com.google.devtools.ksp") version "2.3.16"
 }
 
 kotlin {
     sourceSets.commonMain.dependencies {
         implementation("it.maicol07.spraypaintkt:core:$version")
         implementation("it.maicol07.spraypaintkt:annotation:$version")
+        implementation("it.maicol07.spraypaintkt:ktor-integration:$version") // optional
+    }
+
+    sourceSets.commonMain {
+        kotlin.srcDir("build/generated/ksp/metadata/commonMain/kotlin")
     }
 }
 
@@ -53,29 +114,41 @@ dependencies {
     add("kspCommonMainMetadata", "it.maicol07.spraypaintkt:processor:$version")
 }
 
-// Workaround for KSP only in Common Main.
-// https://github.com/google/ksp/issues/567
+// Workaround for KSP in commonMain (https://github.com/google/ksp/issues/567)
 tasks.withType<com.google.devtools.ksp.gradle.KspAATask>().configureEach {
     if (name != "kspCommonMainKotlinMetadata") {
         dependsOn("kspCommonMainKotlinMetadata")
     }
 }
+```
 
-kotlin.sourceSets.commonMain {
-    kotlin.srcDir("build/generated/ksp/metadata/commonMain/kotlin")
+### JVM / Android only
+
+```kotlin
+plugins {
+    id("com.google.devtools.ksp") version "2.3.16"
+}
+
+dependencies {
+    implementation("it.maicol07.spraypaintkt:core:$version")
+    implementation("it.maicol07.spraypaintkt:annotation:$version")
+    implementation("it.maicol07.spraypaintkt:ktor-integration:$version") // optional
+    ksp("it.maicol07.spraypaintkt:processor:$version")
 }
 ```
 
-### Android artifacts
-Each library publishes a single Android artifact (`core-android`, `annotation-android`,
-`ktor-integration-android`), not one per build type. Depending on the root coordinates
-is enough — Gradle module metadata picks the Android variant. Only builds that pin
-`*-android-debug` or `*-android-release` need a change; see the
-[migration guide](docs/migration-3.0.md#android-artifacts).
+<details>
+<summary><strong>Android artifacts (3.0+)</strong></summary>
 
-### Snapshots
-You can find snapshots on [Github Packages](https://github.com/maicol07?tab=packages&repo_name=spraypaintkt).
-To use them, you need to add the following to your `settings.gradle.kts` file:
+Each library publishes a single Android artifact (`core-android`, `annotation-android`, `ktor-integration-android`) instead of separate debug/release variants. Depending on the root coordinates is enough because Gradle module metadata selects the Android variant automatically. Only builds pinning `*-android-debug` or `*-android-release` need updating; see [docs/migration-3.0.md](docs/migration-3.0.md#android-artifacts).
+
+</details>
+
+<details>
+<summary><strong>Snapshots (GitHub Packages)</strong></summary>
+
+Snapshots are published to [GitHub Packages](https://github.com/maicol07?tab=packages&repo_name=spraypaintkt). Add the repository in `settings.gradle.kts`:
+
 ```kotlin
 dependencyResolutionManagement {
     repositories {
@@ -89,186 +162,119 @@ dependencyResolutionManagement {
     }
 }
 ```
-Then, you have to add your username and a personal access token to your `local.properties` file:
+
+Put your credentials in `local.properties` (never commit them):
+
 ```properties
 ghpr.user=USERNAME
 ghpr.key=TOKEN
 ```
+
+See the [GitHub Packages Gradle guide](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-gradle-registry#using-a-published-package) for details.
+
+</details>
+
 > [!NOTE]
-> More info can be found [here](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-gradle-registry#using-a-published-package)
+> **Upgrading to 3.0.0?** The 3.0.0 release candidates include breaking API changes. Follow [docs/migration-3.0.md](docs/migration-3.0.md) before upgrading.
 
-## 3.0.0 migration
-
-The 3.0.0 release candidates contain breaking API changes. Follow the [migration guide](docs/migration-3.0.md) before upgrading, including when moving from `3.0.0-rc1` to a later candidate.
+---
 
 ## Configuration
-Create a configuration object that implements the `JsonApiConfig` interface and mark it with the `@DefaultInstance` annotation
-(this way the default instance will be used for every resource when not specified).
-This object will contain the base URL of the API, the pagination strategy, and the HTTP client to use.
-You can use any HTTP client you want, as long as you wrap it in a `HttpClient` implementation.
-The library provides a Ktor integration (see [Ktor Integration](#ktor))
 
-Example:
+Implement `JsonApiConfig` and annotate it with `@DefaultInstance` so every resource uses it unless overridden via `@ResourceSchema(config = ...)`.
+
 ```kotlin
 @DefaultInstance
-data object AppJsonApiConfig: JsonApiConfig {
+data object AppJsonApiConfig : JsonApiConfig {
     override val baseUrl: String = "https://safrs.onrender.com/api"
     override val paginationStrategy = PaginationStrategy.OFFSET_BASED
     override val httpClient: HttpClient = KtorHttpClient()
 }
 ```
 
-### Defining resources
-You can define your resources by creating an interface or (abstract) class that ends with `Schema` and annotating it with the `@ResourceSchema` annotation.
-The annotation requires the `resourceType` and `endpoint` properties to be set, but you can also set the configuration object to use (if not the default one).
-```kotlin
-@ResourceSchema(resourceType = "Book", endpoint = "Books")
-interface BookSchema {}
+Any HTTP client works as long as it implements Spraypaint.kt's `HttpClient` interface. For Ktor, see [Ktor integration](#ktor-integration).
 
-// Or
-@ResourceSchema(resourceType = "Book", endpoint = "Books")
-abstract class BookSchema {}
-```
+---
 
-#### Adding attributes
-You can add attributes to your resource schema by prepending the `@Attr` annotation to an interface (or abstract class) property:
+## Defining schemas
+
+A schema is an `interface` or `abstract class` whose name ends in `Schema`, annotated with `@ResourceSchema`. Set explicit `resourceType` and `endpoint` values for stable wire compatibility.
+
 ```kotlin
 @ResourceSchema(resourceType = "Book", endpoint = "Books")
 interface BookSchema {
     @Attr val title: String
 }
 
-// Or
-
+// Or as an abstract class
 @ResourceSchema(resourceType = "Book", endpoint = "Books")
 abstract class BookSchema {
     @Attr abstract val title: String
 }
 ```
 
-If you wish to use a different property name than the one returned by the API, you can set the attribute name returned by the API in the `@Attr` annotation:
+### Attributes (`@Attr`)
+
+`@Attr` maps a Kotlin property to a JSON:API attribute. By default, camelCase property names are converted to `snake_case` on the wire (`autoTransform = true`).
+
 ```kotlin
 @ResourceSchema(resourceType = "Book", endpoint = "Books")
 interface BookSchema {
-    @Attr("my_title") val title: String
+    @Attr val publishedAt: String                    // maps to "published_at"
+    @Attr("my_title") val title: String              // explicit JSON key
+    @Attr(autoTransform = false) val isbnCode: String // keeps "isbnCode"
+    @Attr val subtitle: String
+        get() = "Untitled"                           // default value
 }
 ```
 
-By default, the library will convert property names to snake_case when searching for the attribute in the JSONAPI response.
-You can toggle this behavior by setting the `autoTransform` property in the `@ResourceSchema` annotation.
-```kotlin
-@ResourceSchema(resourceType = "Book", endpoint = "Books")
-interface BookSchema {
-    @Attr(autoTransform = true) val title: String
-}
-```
-
-You can set a default value for the attribute by setting a getter for the interface property or an initializer for the abstract class property:
-```kotlin
-@ResourceSchema(resourceType = "Book", endpoint = "Books")
-interface BookSchema {
-    @Attr val title: String
-        get() = "Default title"
-}
-
-// Or
-
-@ResourceSchema(resourceType = "Book", endpoint = "Books")
-abstract class BookSchema {
-    @Attr val title: String = "Default title"
-}
-```
+In an `abstract class`, defaults use a regular initializer (`@Attr val subtitle: String = "Untitled"`).
 
 > [!IMPORTANT]
-> An interface doesn't have a backing field for the property, so it won't be stored in the property but the getter will be called every time you access the property.
+> Interface properties have no backing field, so default getters run on every access before a value is assigned.
 
-#### Adding relationships
-You can add relationships to your model by prepending the `@Relation` annotation to an interface (or abstract class) property.
+### Relationships (`@Relation`)
+
+`@Relation` maps to-one and to-many relationships automatically from the property type. Any `List<T>` or `MutableList<T>` is treated as to-many; single types are to-one. Add `?` for nullable relationships.
+
 ```kotlin
 @ResourceSchema(resourceType = "Book", endpoint = "Books")
 interface BookSchema {
     @Attr val title: String
-    
-    @Relation val reviews: List<ReviewSchema>
-    @Relation val publisher: PublisherSchema
-    @Relation val author: PersonSchema
-    @Relation val reader: PersonSchema
-}
-```
-To-One relationships are automatically identified with the correct type, while To-Many relationships are identified when the type is a `List` or `MutableList` (with the model type in generics).
-> [!IMPORTANT]
-> It makes no difference if you use `List` or `MutableList`, the library will always return a `MutableList` if the annotation `mutable` property is set to `true` (default is `true`).
 
-If you wish to use a different property name than the one returned by the API, you can set the relationship name returned by the API in the annotation:
-```kotlin
-@ResourceSchema(resourceType = "Book", endpoint = "Books")
-@ToManyRelationship("reviews", ReviewSchema::class, propertyName = "my_reviews")
-@ToOneRelationship("publisher", PublisherSchema::class)
-@ToOneRelationship("author", PersonSchema::class)
-@ToOneRelationship("reader", PersonSchema::class)
-interface BookSchema {
-    @Attr val title: String
-    
     @Relation("field_reviews") val reviews: List<ReviewSchema>
-    @Relation val publisher: PublisherSchema
-    @Relation val author: PersonSchema
-    @Relation val reader: PersonSchema
-}
-```
-
-You can set a default value for the relationship by setting a getter for the interface property or an initializer for the abstract class property:
-```kotlin
-@ResourceSchema(resourceType = "Book", endpoint = "Books")
-interface BookSchema {
-    @Attr val title: String
-    
-    @Relation val reviews: List<ReviewSchema>
     @Relation val publisher: PublisherSchema
     @Relation val author: PersonSchema
     @Relation val reader: PersonSchema?
         get() = null
 }
-
-// Or
-
-@ResourceSchema(resourceType = "Book", endpoint = "Books")
-abstract class BookSchema {
-    @Attr abstract val title: String
-    
-    @Relation abstract val reviews: List<ReviewSchema>
-    @Relation abstract val publisher: PublisherSchema
-    @Relation abstract val author: PersonSchema
-    @Relation open val reader: PersonSchema? = null
-}
 ```
 
+> [!IMPORTANT]
+> When `mutable = true` (the default), generated to-many properties expose a `MutableList` regardless of whether the schema declared `List` or `MutableList`.
+
 > [!WARNING]
-> Always set the relation property with a default value to `open` if you're using an abstract class, otherwise a Kotlin inheritance error will be thrown.
+> In an `abstract class`, mark any `@Relation` property with a default value as `open` so the generated subclass can override it.
 
-> [!TIP]
-> If you want a relationship to be nullable (it can assume the value `null`), you can set the type nullable by adding a `?` after the type.
+### Registering resources
 
-#### Registering resources
-To be able to resolve the relationships, you need to register the resources. When you use the generated resources class, these are automatically registered.
-But when you aren't using them directly, such as when deserializing instances, you need to register them manually by calling the `registerResources` method on the `ResourceRegistry` object.
+Generated resource classes register themselves when accessed. If you deserialize payloads before touching a generated class directly, call `registerResources()` at startup:
+
 ```kotlin
 ResourceRegistry.registerResources()
 ```
 
-`registerResources` is generated in the `it.maicol07.spraypaintkt` package. If more than one of your modules contains
-schemas, give each of them its own package, otherwise the generated functions clash:
+`registerResources()` is generated in `it.maicol07.spraypaintkt` by default. In multi-module builds where more than one module declares schemas, give each module a distinct package in `build.gradle.kts` to avoid clashes:
+
 ```kotlin
 ksp {
     arg("spraypaintkt.registryPackage", "com.example.books")
 }
 ```
 
-### Generating resources
-From now on, resources are automatically generated during the build process when schemas have been changed and you should use these classes to interact with the API.
-These classes implement the resource schema interfaces you defined and they are named like your schema interface without the `Schema` suffix
-and they have the same package as the schema interface.
+### Generating schemas from OpenAPI
 
-If the API publishes a JSON:API-flavoured OpenAPI document, the schemas themselves can be written for you:
+If your backend exposes a JSON:API OpenAPI specification, generate the `*Schema` interfaces directly:
 
 ```shell
 ./gradlew :openapi-generator:generateSchemas \
@@ -277,190 +283,116 @@ If the API publishes a JSON:API-flavoured OpenAPI document, the schemas themselv
   -Poutput=app/src/commonMain/kotlin
 ```
 
-Both the `enum`/`const`-pinned encoding (jsonapi.rb, Elide, Drupal) and API Platform's are detected automatically.
-See [docs/openapi-generation.md](docs/openapi-generation.md) for the document shapes it expects and the type mapping it applies.
+Both `enum`/`const`-pinned schemas (jsonapi.rb, Elide, Drupal) and API Platform schemas are detected automatically. See [docs/openapi-generation.md](docs/openapi-generation.md) for supported document shapes and type mapping.
+
+---
+
+## Querying and CRUD
+
+Use the generated classes (without the `Schema` suffix) for all API calls.
 
 ### Querying
-```kotlin
-// Find the book with ID = 1
-val response = Book.find(1)
-val user = response.data
 
-// Fetch all the books
-val response = Book.all()
-val users = response.data
+| Operation | Example |
+| :--- | :--- |
+| Find by ID | `Book.find("1").data` |
+| Fetch collection | `Book.all().data` |
+| Fetch first match | `Book.first().data` |
+| Filter (chainable) | `Book.where("title", "Dune").where("language", "en").all()` |
+| Sort | `Book.order("title", SortDirection.DESC).all()` |
+| Page pagination | `Book.per(10).page(2).all()` |
+| Offset pagination | `Book.offset(10).limit(50).all()` |
+| Include relationships | `Book.includes("reviews", "author").all()` |
 
-// Fetch the first book in the response
-val response = Book.first()
-val user = response.data
-```
-
-#### Filtering
-You can filter the results using the `where` method:
-```kotlin
-val response = Book.where("title", "Journey to the Center of the Earth").all()
-val user = response.data
-
-// You can also use the `where` method multiple times
-val response = Book.where("title", "Journey to the Center of the Earth").where("email", "john@doe.com").all()
-val user = response.data
-```
-
-#### Sorting
-You can sort the results using the `order` method:
-```kotlin
-val response = Book.order("title", SortDirection.DESC).all()
-val user = response.data
-```
-
-#### Pagination
-You can paginate the results using the `per` and `page` methods:
-```kotlin
-val response = Book.per(10).page(2).all()
-val user = response.data
-```
-
-If you're using offset-based pagination, you have to change the pagination strategy when creating the client and use the `offset` and `limit` methods:
-```kotlin
-val response = Book.offset(10).limit(50).all()
-val user = response.data
-```
-
-#### Including relationships
-You can include the relationships using the `includes` method:
-```kotlin
-val response = Book.includes("reviews", "author").all()
-val user = response.data
-```
+`offset` and `limit` require `PaginationStrategy.OFFSET_BASED` in your `JsonApiConfig`.
 
 > [!CAUTION]
-> Only if you include the relationships in the request, the library will be able to resolve them in your model.
+> Relationships are only populated on the returned model if you request them with `includes(...)`.
 
-### Creating
-You can create a new resource using its constructor, filling all the attributes and relationships and then calling the `save` method:
-
-> [!TIP]
-> Be sure to use the generated resource class, not the schema interface.
+### Creating, updating, and deleting
 
 ```kotlin
-val book = Book()
-book.title = "Journey to the Center of the Earth"
-val result = book.save()
-if (result) {
-    // The resource has been created
+// Create
+val book = Book().apply {
+    title = "Journey to the Center of the Earth"
 }
+val created: Boolean = book.save()
+
+// Update
+val existing = Book.find("1").data
+existing.title = "Harry Potter and the Philosopher's Stone"
+val updated: Boolean = existing.save()
+
+// Delete
+val deleted: Boolean = existing.destroy()
 ```
 
-### Updating
-You can update a resource by modifying the attributes and relationships and then calling the `save` method:
+### Error handling
 
-```kotlin
-val book = Book.find(1).data
-book.title = "Harry Potter and the Philosopher's Stone"
-val result = client.save(user)
-if (result) {
-    // The resource has been updated
-}
-```
-
-### Deleting
-To delete a resource, you can use the `destroy` method:
-
-```kotlin
-val result = book.destroy()
-if (result) {
-    // The resource has been deleted
-}
-```
-
-## Exceptions
-The library provides a `JsonApiException` class, which is thrown when the JSONAPI server returns an error.
-You can catch it and handle it as you want:
+When the server returns a JSON:API error response, Spraypaint.kt throws `JsonApiException` with the parsed error objects:
 
 ```kotlin
 try {
-    val book = Book.find(1)
+    val book = Book.find("1").data
 } catch (e: JsonApiException) {
-    // Handle the exception
     println(e.errors)
 }
 ```
 
-## Integrations
-### Ktor
-The library provides a Ktor integration, which allows you to use the `HttpClient` implementation provided by Ktor.
+---
 
-Add the following to the dependencies (or commonDependencies) block of your `build.gradle.kts` file:
-```kotlin
-implementation("it.maicol07.spraypaintkt:ktor-integration:$latest_version")
-```
+## Ktor integration
 
-You can now create a `Client` instance using the `KtorHttpClient`:
+Add `it.maicol07.spraypaintkt:ktor-integration:$version` and pass `KtorHttpClient` to your `JsonApiConfig`.
 
 ```kotlin
-@DefaultInstance
-data object AppJsonApiConfig: JsonApiConfig {
-    override val baseUrl: String = "https://api.example.com"
-    override val paginationStrategy: PaginationStrategy = PaginationStrategy.OFFSET_BASED
-    override val httpClient: HttpClient = KtorHttpClient()
-}
-```
+// Default setup (sets Accept and Content-Type to application/vnd.api+json)
+val httpClient = KtorHttpClient()
 
-#### Ktor Client Configuration
-You can configure the Ktor client by passing a `HttpClientConfig` instance to the `KtorHttpClient` constructor:
-
-```kotlin
-@DefaultInstance
-data object AppJsonApiConfig: JsonApiConfig {
-    override val baseUrl: String = "https://api.example.com"
-    override val paginationStrategy: PaginationStrategy = PaginationStrategy.OFFSET_BASED
-    override val httpClient: HttpClient = KtorHttpClient(httpClientOptions = {
-        install(JsonFeature) {
-            serializer = KotlinxSerializer()
+// Custom Ktor configuration
+val configuredClient = KtorHttpClient(
+    httpClientOptions = {
+        defaultRequest {
+            accept(KtorHttpClient.VndApiJson)
+            contentType(KtorHttpClient.VndApiJson)
+            header(HttpHeaders.Authorization, "Bearer $token")
         }
-    })
-}
+    }
+)
+
+// Reuse an existing Ktor HttpClient (caller remains responsible for closing it)
+val sharedClient = KtorHttpClient(httpClient = existingKtorClient)
 ```
 
-#### Custom Ktor Client
-You can use a custom full Ktor client by passing it to the `KtorHttpClient` constructor:
+---
 
-```kotlin
+## Development
 
-@DefaultInstance
-data object AppJsonApiConfig: JsonApiConfig {
-    override val baseUrl: String = "https://api.example.com"
-    override val paginationStrategy: PaginationStrategy = PaginationStrategy.OFFSET_BASED
-    override val httpClient: HttpClient = KtorHttpClient(
-        httpClient = HttpClient {
-            install(JsonFeature) {
-                serializer = KotlinxSerializer()
-            }
-        }
-    )
-}
-```
-
-## Tests
+### Running tests
 
 ```shell
 ./gradlew :test:jvmKotest
 ```
 
-The default suite is deterministic. Tests against the mutable public demo API are opt-in:
+The default test suite is deterministic. Integration tests against the public demo API are opt-in:
 
 ```shell
 RUN_LIVE_TESTS=true ./gradlew :test:jvmKotest
 ```
 
-## Sample
+### Running the sample app
+
+`sample/composeApp` holds the shared Compose Multiplatform UI; `sample/androidApp` and `sample/iosApp` contain the Android and iOS entry points.
 
 ```shell
-./gradlew :sample:composeApp:run
-./gradlew :sample:composeApp:jsBrowserDevelopmentRun
-./gradlew :sample:composeApp:wasmJsBrowserDevelopmentRun
-./gradlew :sample:androidApp:installDebug
+./gradlew :sample:composeApp:run                         # Desktop (JVM)
+./gradlew :sample:composeApp:jsBrowserDevelopmentRun     # Web (JS)
+./gradlew :sample:composeApp:wasmJsBrowserDevelopmentRun # Web (Wasm)
+./gradlew :sample:androidApp:installDebug                # Android
 ```
 
-`sample/composeApp` holds the shared Compose code. The platform entry points live
-in `sample/androidApp` (Android application) and `sample/iosApp` (Xcode project).
+---
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE).
