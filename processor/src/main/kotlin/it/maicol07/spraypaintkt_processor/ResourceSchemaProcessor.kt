@@ -149,10 +149,7 @@ class ResourceSchemaProcessor(
             .addFunction(registerResourcesFun.build())
             .build()
         // Aggregating: a schema added or changed in an incremental build must not drop the other registrations.
-        file.writeTo(codeGenerator, true, (symbols + listOfNotNull(defaultConfig)).mapNotNull { it.containingFile })
-
-        val unableToProcess = symbols.filterNot { it.validate(apiFeatures = object : ApiFeatures {}) }.toList()
-        return unableToProcess
+        file.writeTo(codeGenerator, true, registryOriginatingFiles)
     }
 
     @OptIn(KspExperimental::class)
@@ -392,10 +389,14 @@ class ResourceSchemaProcessor(
             isEnum -> CodeBlock.of("%T.valueOf(attributes[%S] as String)", typeName, attributeName)
             typeName == ANY.copy(nullable = true) -> CodeBlock.of("attributes[%S]", attributeName)
             // The deserializer picks the number type from the value, not from the declared type.
-            typeName.copy(nullable = false) == FLOAT -> numberAs(attributeName, typeName.isNullable, "toFloat()")
+            typeName.copy(nullable = false) == FLOAT ->
+                CodeBlock.of(
+                    "(attributes[%S] as %L",
+                    attributeName,
+                    if (typeName.isNullable) "Number?)?.toFloat()" else "Number).toFloat()",
+                )
             // Going through the decimal representation avoids the Float to Double widening error.
-            typeName.copy(nullable = false) == DOUBLE ->
-                numberAs(attributeName, typeName.isNullable, "toString()", "toDouble()")
+            typeName.copy(nullable = false) == DOUBLE -> doubleAs(attributeName, typeName.isNullable)
             else -> CodeBlock.of("attributes[%S] as %T", attributeName, typeName)
         }
         val fallback = when {
@@ -414,9 +415,12 @@ class ResourceSchemaProcessor(
             .build()
     }
 
-    private fun numberAs(attributeName: String, nullable: Boolean, vararg conversions: String): CodeBlock {
+    private fun doubleAs(attributeName: String, nullable: Boolean): CodeBlock {
         val (type, call) = if (nullable) "Number?" to "?." else "Number" to "."
-        return CodeBlock.of("(attributes[%S] as $type)" + conversions.joinToString("") { call + it }, attributeName)
+        return CodeBlock.of(
+            "(attributes[%S] as $type)${call}let { if (it is Float) it.toString().toDouble() else it.toDouble() }",
+            attributeName,
+        )
     }
 
     private fun attributeSetter(attributeName: String, typeName: TypeName, isEnum: Boolean): FunSpec {
